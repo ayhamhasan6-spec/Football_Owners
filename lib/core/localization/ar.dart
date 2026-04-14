@@ -322,4 +322,5 @@ const Map<String, String> ar = {
   'add': 'اضافة',
   'peak_hours': 'ساعات الذروة',
   'club': 'النادي',
+  'booking_created_successfully': 'تم إنشاء الحجز بنجاح',
 };

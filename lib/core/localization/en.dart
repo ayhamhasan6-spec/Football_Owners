@@ -322,4 +322,5 @@ const Map<String, String> en = {
   'add': 'Add',
   'peak_hours': 'Peak Hours',
   'club': 'Club',
+  'booking_created_successfully': 'Booking created successfully',
 };
