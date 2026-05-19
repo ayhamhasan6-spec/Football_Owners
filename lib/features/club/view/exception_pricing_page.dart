@@ -89,7 +89,7 @@ class _ExceptionPricingPageState extends State<ExceptionPricingPage>
                 children: [
                   const SizedBox(height: 20),
                   _buildSectionHeader(
-                    'PRICING OVERRIDES',
+                    'pricing_overrides'.tr,
                     Icons.payments_outlined,
                   ),
                   const SizedBox(height: 16),

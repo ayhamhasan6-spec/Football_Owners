@@ -68,7 +68,7 @@ class _DayTimelinePageState extends State<DayTimelinePage> {
     if (!mounted) return;
     setState(() => isLoading = true);
     try {
-      await controller.fetchByPitchAndDate(
+      await controller.fetchByPitchAndDateChar(
         pitchId: widget.pitchId,
         date: DateFormat('yyyy-MM-dd').format(widget.date),
       );

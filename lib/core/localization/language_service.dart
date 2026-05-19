@@ -7,7 +7,7 @@ class LanguageService {
   static const _key = 'language';
 
   static Locale get locale {
-    final lang = _box.read(_key) ?? 'en';
+    final lang = _box.read(_key) ?? 'ar';
     return Locale(lang);
   }
 

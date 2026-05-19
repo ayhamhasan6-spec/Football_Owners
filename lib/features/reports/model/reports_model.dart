@@ -473,16 +473,11 @@ class BookingsReport {
 
   int get grandTotal =>
       completed.total +
-      completed.owner +
       canceled.total +
       pendingPay.total +
-      pendingPay.owner;
-  // +
-  // other.pendingPlayer +
-  // other.rejected +
-  // other.noShow +
-  // other.disputed +
-  // other.expired;
+      other.pendingPlayer +
+      other.noShow +
+      other.disputed;
 }
 
 // ─── 3. Hourly ────────────────────────────────────────────────────────────

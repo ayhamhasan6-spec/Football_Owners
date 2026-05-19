@@ -40,6 +40,8 @@ class BookingModel {
   final String startTime;
   final String endTime;
   final String price;
+  final String? finalPrice;
+  final double? finalPriceWithDeposit;
   final String statusDisplay;
   final String? playerName;
   final String? fullName;
@@ -58,6 +60,8 @@ class BookingModel {
     required this.startTime,
     required this.endTime,
     required this.price,
+    this.finalPrice,
+    this.finalPriceWithDeposit,
     required this.statusDisplay,
     this.playerName,
     this.fullName,
@@ -86,6 +90,15 @@ class BookingModel {
       startTime: json['start_time'].toString(),
       endTime: json['end_time'].toString(),
       price: json['price']?.toString() ?? '',
+      finalPrice: json['final_price']?.toString(),
+      finalPriceWithDeposit:
+          json['final_price_with_deposit'] != null
+              ? (json['final_price_with_deposit'] is num
+                  ? (json['final_price_with_deposit'] as num).toDouble()
+                  : double.tryParse(
+                    json['final_price_with_deposit'].toString(),
+                  ))
+              : null,
       statusDisplay: json['status_display']?.toString() ?? '',
       playerName: json['player_name']?.toString(),
       fullName: json['full_name']?.toString(),
@@ -101,10 +114,7 @@ class BookingModel {
   }
 
   double get totalEquipmentPrice {
-    return equipments.fold(0.0, (sum, eq) {
-      final eqPrice = eq.price ?? 0.0;
-      return sum + (eqPrice * eq.quantity);
-    });
+    return equipments.fold(0.0, (sum, eq) => sum + (eq.price ?? 0.0));
   }
 
   int get totalEquipmentQuantity {

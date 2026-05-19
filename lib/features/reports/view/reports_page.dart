@@ -5,6 +5,7 @@
 // import 'package:fl_chart/fl_chart.dart';
 // import 'package:flutter_animate/flutter_animate.dart';
 // import 'package:intl/intl.dart';
+// import '../../../core/services/token_service.dart'; // ← NEW import
 // import '../controller/reports_controller.dart';
 // import '../model/reports_model.dart';
 // import '../service/report_pdf_service.dart';
@@ -19,6 +20,7 @@
 // class _ReportsPageState extends State<ReportsPage>
 //     with SingleTickerProviderStateMixin {
 //   final ReportsController controller = Get.put(ReportsController());
+//   final TokenService tokenService = Get.find<TokenService>(); // ← NEW
 //   late AnimationController _bgAnim;
 
 //   static const Color neonCyan = Color(0xFF00D9FF);
@@ -26,6 +28,7 @@
 //   static const Color neonOrange = Color(0xFFFF9F43);
 //   static const Color neonPurple = Color(0xFFB48EFF);
 //   static const Color neonRed = Color(0xFFFF6B6B);
+//   static const Color neonYellow = Color(0xFFFFD700);
 //   static const Color deepSpace = Color(0xFF050508);
 //   static const Color cardBg = Color(0xFF0D0D18);
 
@@ -85,7 +88,6 @@
 //     if (_isExporting.value) return;
 //     HapticFeedback.mediumImpact();
 
-//     // Must have at least one data section loaded
 //     if (controller.revenue.value == null &&
 //         controller.bookings.value == null &&
 //         controller.hourly.value == null &&
@@ -124,6 +126,10 @@
 //     }
 //   }
 
+//   // ══════════════════════════════════════════════════════════════════════════
+//   // BUILD
+//   // ══════════════════════════════════════════════════════════════════════════
+
 //   @override
 //   Widget build(BuildContext context) {
 //     SystemChrome.setSystemUIOverlayStyle(
@@ -132,6 +138,12 @@
 //         statusBarIconBrightness: Brightness.light,
 //       ),
 //     );
+
+//     // ── ROLE GUARD ────────────────────────────────────────────────────────
+//     if (tokenService.role != 2) {
+//       return _buildPermissionDenied(); // ← shows lock screen for wrong role
+//     }
+//     // ─────────────────────────────────────────────────────────────────────
 
 //     return Scaffold(
 //       backgroundColor: deepSpace,
@@ -175,6 +187,120 @@
 //     );
 //   }
 
+//   // ── PERMISSION DENIED SCREEN ───────────────────────────────────────────
+
+//   Widget _buildPermissionDenied() {
+//     return Scaffold(
+//       backgroundColor: deepSpace,
+//       body: Stack(
+//         children: [
+//           _buildBg(),
+//           SafeArea(
+//             child: Center(
+//               child: Padding(
+//                 padding: const EdgeInsets.symmetric(horizontal: 40),
+//                 child: Column(
+//                   mainAxisSize: MainAxisSize.min,
+//                   children: [
+//                     // Lock icon with glow
+//                     Container(
+//                           width: 96,
+//                           height: 96,
+//                           decoration: BoxDecoration(
+//                             shape: BoxShape.circle,
+//                             color: neonRed.withOpacity(0.10),
+//                             border: Border.all(
+//                               color: neonRed.withOpacity(0.35),
+//                               width: 1.5,
+//                             ),
+//                             boxShadow: [
+//                               BoxShadow(
+//                                 color: neonRed.withOpacity(0.25),
+//                                 blurRadius: 32,
+//                                 spreadRadius: -4,
+//                               ),
+//                             ],
+//                           ),
+//                           child: const Icon(
+//                             Icons.lock_outline_rounded,
+//                             color: neonRed,
+//                             size: 42,
+//                           ),
+//                         )
+//                         .animate()
+//                         .fadeIn(duration: 500.ms)
+//                         .scale(
+//                           begin: const Offset(0.7, 0.7),
+//                           end: const Offset(1.0, 1.0),
+//                           curve: Curves.easeOutBack,
+//                         ),
+
+//                     const SizedBox(height: 28),
+
+//                     // Title
+//                     Text(
+//                           'access_denied'.tr.toUpperCase(),
+//                           textAlign: TextAlign.center,
+//                           style: const TextStyle(
+//                             color: Colors.white,
+//                             fontSize: 22,
+//                             fontWeight: FontWeight.w900,
+//                             letterSpacing: 2,
+//                           ),
+//                         )
+//                         .animate()
+//                         .fadeIn(delay: 150.ms, duration: 400.ms)
+//                         .slideY(begin: 0.2, end: 0, curve: Curves.easeOut),
+
+//                     const SizedBox(height: 12),
+
+//                     // Subtitle
+//                     Text(
+//                           'reports_permission_denied'.tr,
+//                           textAlign: TextAlign.center,
+//                           style: TextStyle(
+//                             color: Colors.white.withOpacity(0.45),
+//                             fontSize: 14,
+//                             height: 1.6,
+//                             fontWeight: FontWeight.w400,
+//                           ),
+//                         )
+//                         .animate()
+//                         .fadeIn(delay: 250.ms, duration: 400.ms)
+//                         .slideY(begin: 0.2, end: 0, curve: Curves.easeOut),
+
+//                     const SizedBox(height: 10),
+
+//                     // Role badge
+//                     Container(
+//                       padding: const EdgeInsets.symmetric(
+//                         horizontal: 14,
+//                         vertical: 8,
+//                       ),
+//                       decoration: BoxDecoration(
+//                         color: neonRed.withOpacity(0.08),
+//                         borderRadius: BorderRadius.circular(10),
+//                         border: Border.all(color: neonRed.withOpacity(0.25)),
+//                       ),
+//                       child: Text(
+//                         '${'your_role'.tr}: ${tokenService.role}',
+//                         style: TextStyle(
+//                           color: neonRed.withOpacity(0.8),
+//                           fontSize: 12,
+//                           fontWeight: FontWeight.w600,
+//                         ),
+//                       ),
+//                     ).animate().fadeIn(delay: 350.ms, duration: 400.ms),
+//                   ],
+//                 ),
+//               ),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
 //   // ── HEADER ─────────────────────────────────────────────────────────────
 
 //   Widget _buildHeader() {
@@ -182,7 +308,6 @@
 //       padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
 //       child: Row(
 //         children: [
-//           // Title
 //           Expanded(
 //             child: Column(
 //               crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +354,6 @@
 //               ],
 //             ),
 //           ),
-//           // Date range button
 //           GestureDetector(
 //             onTap: _pickDateRange,
 //             child: Container(
@@ -260,72 +384,6 @@
 //               ),
 //             ),
 //           ),
-//           // PDF Export button
-//           const SizedBox(width: 8),
-//           Obx(
-//             () => GestureDetector(
-//               onTap: _isExporting.value ? null : _exportPdf,
-//               child: AnimatedContainer(
-//                 duration: const Duration(milliseconds: 200),
-//                 width: 40,
-//                 height: 40,
-//                 decoration: BoxDecoration(
-//                   color: neonOrange.withOpacity(
-//                     _isExporting.value ? 0.05 : 0.12,
-//                   ),
-//                   borderRadius: BorderRadius.circular(12),
-//                   border: Border.all(color: neonOrange.withOpacity(0.4)),
-//                 ),
-//                 child:
-//                     _isExporting.value
-//                         ? const Padding(
-//                           padding: EdgeInsets.all(10),
-//                           child: CircularProgressIndicator(
-//                             color: neonOrange,
-//                             strokeWidth: 2,
-//                           ),
-//                         )
-//                         : const Icon(
-//                           Icons.picture_as_pdf_rounded,
-//                           color: neonOrange,
-//                           size: 18,
-//                         ),
-//               ),
-//             ),
-//           ),
-//           // Refresh
-//           const SizedBox(width: 8),
-//           Obx(() {
-//             final loading =
-//                 controller.isLoadingRevenue.value ||
-//                 controller.isLoadingBookings.value;
-//             return GestureDetector(
-//               onTap: loading ? null : controller.fetchAll,
-//               child: Container(
-//                 width: 40,
-//                 height: 40,
-//                 decoration: BoxDecoration(
-//                   color: Colors.white.withOpacity(0.05),
-//                   borderRadius: BorderRadius.circular(12),
-//                   border: Border.all(color: Colors.white.withOpacity(0.08)),
-//                 ),
-//                 child:
-//                     loading
-//                         ? const Padding(
-//                           padding: EdgeInsets.all(10),
-//                           child: CircularProgressIndicator(
-//                             color: neonCyan,
-//                             strokeWidth: 2,
-//                           ),
-//                         )
-//                         : const Icon(
-//                           Icons.refresh_rounded,
-//                           color: Colors.white54,
-//                           size: 18,
-//                         ),
-//               ),
-//             );
-//           }),
 //         ],
 //       ),
 //     );
@@ -336,7 +394,6 @@
 //   Widget _buildBody() {
 //     return Column(
 //       children: [
-//         // 1. Revenue
 //         Obx(
 //           () =>
 //               controller.revenue.value != null
@@ -344,8 +401,6 @@
 //                   : _sectionSkeleton('revenue'.tr),
 //         ),
 //         const SizedBox(height: 16),
-
-//         // 2. Bookings
 //         Obx(
 //           () =>
 //               controller.bookings.value != null
@@ -353,8 +408,6 @@
 //                   : _sectionSkeleton('bookings'.tr),
 //         ),
 //         const SizedBox(height: 16),
-
-//         // 3. Hourly
 //         Obx(
 //           () =>
 //               controller.hourly.value != null
@@ -362,8 +415,6 @@
 //                   : _sectionSkeleton('peak_hours'.tr),
 //         ),
 //         const SizedBox(height: 16),
-
-//         // 4. Equipment
 //         Obx(
 //           () =>
 //               controller.equipment.value != null
@@ -390,8 +441,6 @@
 //                 'revenue'.tr,
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Grand total hero
 //               Container(
 //                 width: double.infinity,
 //                 padding: const EdgeInsets.all(20),
@@ -438,8 +487,6 @@
 //                 ),
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Completed vs Pending row
 //               Row(
 //                 children: [
 //                   Expanded(
@@ -448,7 +495,7 @@
 //                       r.completed.total,
 //                       neonGreen,
 //                       sub:
-//                           'owner: \$${_fmtNum(r.completed.owner)}  •  player: \$${_fmtNum(r.completed.player)}',
+//                           '${'owner_label'.tr}: \$${_fmtNum(r.completed.owner)}  •  ${'player_label'.tr}: \$${_fmtNum(r.completed.player)}',
 //                     ),
 //                   ),
 //                   const SizedBox(width: 10),
@@ -457,14 +504,13 @@
 //                       'pending'.tr,
 //                       r.pendingPay.total,
 //                       neonOrange,
-//                       sub: 'owner: \$${_fmtNum(r.pendingPay.owner)}',
+//                       sub:
+//                           '${'owner_label'.tr}: \$${_fmtNum(r.pendingPay.owner)}',
 //                     ),
 //                   ),
 //                 ],
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Stacked bar — completed vs pending
 //               _buildRevenueBar(r),
 //             ],
 //           ),
@@ -502,7 +548,7 @@
 //           const SizedBox(height: 4),
 //           Text(
 //             '\$${_fmtNum(value)}',
-//             style: TextStyle(
+//             style: const TextStyle(
 //               color: Colors.white,
 //               fontSize: 18,
 //               fontWeight: FontWeight.w900,
@@ -585,7 +631,6 @@
 //   Widget _buildBookingsSection(BookingsReport b) {
 //     final total = b.grandTotal == 0 ? 1 : b.grandTotal;
 
-//     // Pie chart data
 //     final sections = <PieChartSectionData>[
 //       if (b.completed.total > 0)
 //         _pieSection(b.completed.total, total, neonGreen, 'completed'.tr),
@@ -595,6 +640,8 @@
 //         _pieSection(b.pendingPay.total, total, neonOrange, 'pending'.tr),
 //       if (b.other.noShow > 0)
 //         _pieSection(b.other.noShow, total, neonPurple, 'no_show'.tr),
+//       if (b.other.disputed > 0)
+//         _pieSection(b.other.disputed, total, neonYellow, 'disputed'.tr),
 //     ];
 
 //     return _card(
@@ -608,12 +655,8 @@
 //                 'bookings'.tr,
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Total hero
 //               _totalHero(b.grandTotal, neonCyan, 'total_bookings'.tr),
 //               const SizedBox(height: 16),
-
-//               // Pie chart + legend side by side
 //               Row(
 //                 crossAxisAlignment: CrossAxisAlignment.center,
 //                 children: [
@@ -668,17 +711,21 @@
 //                             b.other.noShow,
 //                             b.grandTotal,
 //                           ),
+//                         if (b.other.disputed > 0)
+//                           _bookingLegendRow(
+//                             neonYellow,
+//                             'disputed'.tr,
+//                             b.other.disputed,
+//                             b.grandTotal,
+//                           ),
 //                       ],
 //                     ),
 //                   ),
 //                 ],
 //               ),
-
 //               const SizedBox(height: 16),
 //               Divider(color: Colors.white.withOpacity(0.07)),
 //               const SizedBox(height: 12),
-
-//               // Owner vs Player breakdown
 //               Text(
 //                 'owner_vs_player'.tr.toUpperCase(),
 //                 style: TextStyle(
@@ -702,7 +749,7 @@
 //                   Expanded(
 //                     child: _miniStatCard(
 //                       'player'.tr,
-//                       b.completed.player,
+//                       b.completed.total,
 //                       neonPurple,
 //                     ),
 //                   ),
@@ -747,7 +794,7 @@
 //           ),
 //           Text(
 //             '$value',
-//             style: TextStyle(
+//             style: const TextStyle(
 //               color: Colors.white,
 //               fontSize: 12,
 //               fontWeight: FontWeight.w700,
@@ -812,7 +859,6 @@
 //                 .reduce(math.max)
 //                 .toDouble();
 
-//     // Build bar chart spots — all 24h, show 0 for missing
 //     final Map<int, int> minutesByHour = {
 //       for (final s in h.byHour) s.hour: s.totalBookedMinutes,
 //     };
@@ -829,12 +875,12 @@
 //             gradient:
 //                 mins == 0
 //                     ? null
-//                     : LinearGradient(
+//                     : const LinearGradient(
 //                       colors: [neonCyan, neonGreen],
 //                       begin: Alignment.bottomCenter,
 //                       end: Alignment.topCenter,
 //                     ),
-//             color: mins == 0 ? Colors.white.withOpacity(0.06) : null,
+//             color: mins == 0 ? Colors.white10 : null,
 //           ),
 //         ],
 //       );
@@ -859,8 +905,6 @@
 //                 ),
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Peak hour badge
 //               if (slots.isNotEmpty)
 //                 Container(
 //                   padding: const EdgeInsets.symmetric(
@@ -901,8 +945,6 @@
 //                   ),
 //                 ),
 //               const SizedBox(height: 16),
-
-//               // Bar chart
 //               SizedBox(
 //                 height: 180,
 //                 child: BarChart(
@@ -934,14 +976,12 @@
 //                           showTitles: true,
 //                           interval: 3,
 //                           getTitlesWidget: (v, _) {
-//                             final h = v.toInt();
-//                             if (h % 3 != 0) return const SizedBox.shrink();
+//                             final hh = v.toInt();
+//                             if (hh % 3 != 0) return const SizedBox.shrink();
 //                             return Padding(
 //                               padding: const EdgeInsets.only(top: 6),
 //                               child: Text(
-//                                 // '${h.toString().padLeft(2, '0')}h',
-//                                 '${h.toString().padLeft(2, '0')}${'hours_unit'.tr}',
-
+//                                 '${hh.toString().padLeft(2, '0')}${'hours_unit'.tr}',
 //                                 style: TextStyle(
 //                                   color: Colors.white.withOpacity(0.3),
 //                                   fontSize: 9,
@@ -961,9 +1001,7 @@
 //                           final mins = rod.toY.toInt();
 //                           if (mins == 0) return null;
 //                           return BarTooltipItem(
-//                             // '${group.x.toString().padLeft(2, '0')}:00\n$mins min',
 //                             '${group.x.toString().padLeft(2, '0')}:00\n$mins ${'minutes_unit'.tr}',
-
 //                             const TextStyle(
 //                               color: neonCyan,
 //                               fontSize: 11,
@@ -1010,8 +1048,6 @@
 //                 'equipment'.tr,
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Totals row
 //               Row(
 //                 children: [
 //                   Expanded(
@@ -1040,8 +1076,6 @@
 //                 ],
 //               ),
 //               const SizedBox(height: 12),
-
-//               // Revenue chips
 //               Row(
 //                 children: [
 //                   Expanded(
@@ -1062,8 +1096,6 @@
 //                 ],
 //               ),
 //               const SizedBox(height: 16),
-
-//               // Per-equipment bar chart (horizontal)
 //               if (e.byEquipment.isNotEmpty) ...[
 //                 Text(
 //                   'by_equipment'.tr.toUpperCase(),
@@ -1104,10 +1136,6 @@
 //               [neonPurple, neonCyan],
 //             ];
 //             final c = colors[idx % colors.length];
-//             final shortId =
-//                 item.clubEquipmentId.length > 8
-//                     ? item.clubEquipmentId.substring(0, 8)
-//                     : item.clubEquipmentId;
 
 //             return Padding(
 //               padding: const EdgeInsets.only(bottom: 12),
@@ -1118,7 +1146,7 @@
 //                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
 //                     children: [
 //                       Text(
-//                         '#$shortId…',
+//                         '${item.equipmentName}',
 //                         style: TextStyle(
 //                           color: Colors.white.withOpacity(0.45),
 //                           fontSize: 11,
@@ -1127,9 +1155,7 @@
 //                       Row(
 //                         children: [
 //                           Text(
-//                             // 'qty: ${item.quantityTotal}',
 //                             '${'qty_label'.tr}: ${item.quantityTotal}',
-
 //                             style: TextStyle(
 //                               color: Colors.white.withOpacity(0.4),
 //                               fontSize: 11,
@@ -1177,7 +1203,7 @@
 //     );
 //   }
 
-//   // ── SHARED PRIMITIVES ─────────────────────────────────────────────────
+//   // ── SHARED PRIMITIVES ──────────────────────────────────────────────────
 
 //   Widget _card({required Widget child, required Color accentColor}) {
 //     return Container(
@@ -1186,7 +1212,7 @@
 //       decoration: BoxDecoration(
 //         color: cardBg,
 //         borderRadius: BorderRadius.circular(20),
-//         border: Border.all(color: accentColor.withOpacity(0.18), width: 1),
+//         border: Border.all(color: accentColor.withOpacity(0.18)),
 //         boxShadow: [
 //           BoxShadow(
 //             color: accentColor.withOpacity(0.06),
@@ -1460,9 +1486,6 @@
 //   }
 // }
 
-////////////////////////////////
-///
-
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1470,6 +1493,7 @@ import 'package:get/get.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
+import '../../../core/services/token_service.dart';
 import '../controller/reports_controller.dart';
 import '../model/reports_model.dart';
 import '../service/report_pdf_service.dart';
@@ -1484,6 +1508,7 @@ class ReportsPage extends StatefulWidget {
 class _ReportsPageState extends State<ReportsPage>
     with SingleTickerProviderStateMixin {
   final ReportsController controller = Get.put(ReportsController());
+  final TokenService tokenService = Get.find<TokenService>();
   late AnimationController _bgAnim;
 
   static const Color neonCyan = Color(0xFF00D9FF);
@@ -1491,11 +1516,14 @@ class _ReportsPageState extends State<ReportsPage>
   static const Color neonOrange = Color(0xFFFF9F43);
   static const Color neonPurple = Color(0xFFB48EFF);
   static const Color neonRed = Color(0xFFFF6B6B);
+  static const Color neonYellow = Color(0xFFFFD700);
   static const Color deepSpace = Color(0xFF050508);
   static const Color cardBg = Color(0xFF0D0D18);
 
   final _dateFmt = DateFormat('yyyy-MM-dd');
   final _dispFmt = DateFormat('MMM d, yyyy');
+
+  final _isExporting = false.obs;
 
   @override
   void initState() {
@@ -1510,6 +1538,25 @@ class _ReportsPageState extends State<ReportsPage>
   void dispose() {
     _bgAnim.dispose();
     super.dispose();
+  }
+
+  // ✅ Arabic-aware text style helper (fixes letter-spacing & font)
+  TextStyle _arabicAwareStyle({
+    required double fontSize,
+    FontWeight fontWeight = FontWeight.normal,
+    double? height,
+    double letterSpacing = 0.5,
+    Color? color,
+  }) {
+    final isArabic = Get.locale?.languageCode == 'ar';
+    return TextStyle(
+      fontFamily: isArabic ? 'Cairo' : null,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      height: height ?? (isArabic ? 1.6 : 1.5),
+      letterSpacing: isArabic ? 0.0 : letterSpacing,
+      color: color ?? Colors.white,
+    );
   }
 
   // ── Date range picker ──────────────────────────────────────────────────
@@ -1544,13 +1591,10 @@ class _ReportsPageState extends State<ReportsPage>
   }
 
   // ── PDF Export ─────────────────────────────────────────────────────────
-  final _isExporting = false.obs;
-
   Future<void> _exportPdf() async {
     if (_isExporting.value) return;
     HapticFeedback.mediumImpact();
 
-    // Must have at least one data section loaded
     if (controller.revenue.value == null &&
         controller.bookings.value == null &&
         controller.hourly.value == null &&
@@ -1589,6 +1633,10 @@ class _ReportsPageState extends State<ReportsPage>
     }
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // BUILD
+  // ══════════════════════════════════════════════════════════════════════════
+
   @override
   Widget build(BuildContext context) {
     SystemChrome.setSystemUIOverlayStyle(
@@ -1597,6 +1645,12 @@ class _ReportsPageState extends State<ReportsPage>
         statusBarIconBrightness: Brightness.light,
       ),
     );
+
+    // ── ROLE GUARD ────────────────────────────────────────────────────────
+    if (tokenService.role != 2) {
+      return _buildPermissionDenied();
+    }
+    // ─────────────────────────────────────────────────────────────────────
 
     return Scaffold(
       backgroundColor: deepSpace,
@@ -1640,6 +1694,121 @@ class _ReportsPageState extends State<ReportsPage>
     );
   }
 
+  // ── PERMISSION DENIED SCREEN ───────────────────────────────────────────
+
+  Widget _buildPermissionDenied() {
+    return Scaffold(
+      backgroundColor: deepSpace,
+      body: Stack(
+        children: [
+          _buildBg(),
+          SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Lock icon with glow
+                    Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: neonRed.withOpacity(0.10),
+                            border: Border.all(
+                              color: neonRed.withOpacity(0.35),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: neonRed.withOpacity(0.25),
+                                blurRadius: 32,
+                                spreadRadius: -4,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.lock_outline_rounded,
+                            color: neonRed,
+                            size: 42,
+                          ),
+                        )
+                        .animate()
+                        .fadeIn(duration: 500.ms)
+                        .scale(
+                          begin: const Offset(0.7, 0.7),
+                          end: const Offset(1.0, 1.0),
+                          curve: Curves.easeOutBack,
+                        ),
+
+                    const SizedBox(height: 28),
+
+                    // Title
+                    Text(
+                          'access_denied'.tr.toUpperCase(),
+                          textAlign: TextAlign.center,
+                          style: _arabicAwareStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                        .animate()
+                        .fadeIn(delay: 150.ms, duration: 400.ms)
+                        .slideY(begin: 0.2, end: 0, curve: Curves.easeOut),
+
+                    const SizedBox(height: 12),
+
+                    // Subtitle
+                    Text(
+                          'reports_permission_denied'.tr,
+                          textAlign: TextAlign.center,
+                          style: _arabicAwareStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                            letterSpacing: 0,
+                            color: Colors.white.withOpacity(0.45),
+                          ).copyWith(height: 1.6),
+                        )
+                        .animate()
+                        .fadeIn(delay: 250.ms, duration: 400.ms)
+                        .slideY(begin: 0.2, end: 0, curve: Curves.easeOut),
+
+                    const SizedBox(height: 10),
+
+                    // Role badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: neonRed.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: neonRed.withOpacity(0.25)),
+                      ),
+                      child: Text(
+                        '${'your_role'.tr}: ${tokenService.role}',
+                        style: _arabicAwareStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                          color: neonRed.withOpacity(0.8),
+                        ),
+                      ),
+                    ).animate().fadeIn(delay: 350.ms, duration: 400.ms),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ── HEADER ─────────────────────────────────────────────────────────────
 
   Widget _buildHeader() {
@@ -1647,7 +1816,6 @@ class _ReportsPageState extends State<ReportsPage>
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
       child: Row(
         children: [
-          // Title
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1669,11 +1837,11 @@ class _ReportsPageState extends State<ReportsPage>
                     const SizedBox(width: 10),
                     Text(
                       'reports'.tr.toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: _arabicAwareStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 3,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -1684,9 +1852,11 @@ class _ReportsPageState extends State<ReportsPage>
                     padding: const EdgeInsets.only(left: 13),
                     child: Text(
                       '${_dispFmt.format(controller.dateFrom.value)}  →  ${_dispFmt.format(controller.dateTo.value)}',
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.35),
+                      style: _arabicAwareStyle(
                         fontSize: 11,
+                        fontWeight: FontWeight.normal,
+                        letterSpacing: 0,
+                        color: Colors.white.withOpacity(0.35),
                       ),
                     ),
                   ),
@@ -1694,7 +1864,6 @@ class _ReportsPageState extends State<ReportsPage>
               ],
             ),
           ),
-          // Date range button
           GestureDetector(
             onTap: _pickDateRange,
             child: Container(
@@ -1715,82 +1884,17 @@ class _ReportsPageState extends State<ReportsPage>
                   const SizedBox(width: 6),
                   Text(
                     'filter'.tr,
-                    style: const TextStyle(
-                      color: neonCyan,
+                    style: _arabicAwareStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                      color: neonCyan,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          // PDF Export button
-          const SizedBox(width: 8),
-          Obx(
-            () => GestureDetector(
-              onTap: _isExporting.value ? null : _exportPdf,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: neonOrange.withOpacity(
-                    _isExporting.value ? 0.05 : 0.12,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: neonOrange.withOpacity(0.4)),
-                ),
-                child:
-                    _isExporting.value
-                        ? const Padding(
-                          padding: EdgeInsets.all(10),
-                          child: CircularProgressIndicator(
-                            color: neonOrange,
-                            strokeWidth: 2,
-                          ),
-                        )
-                        : const Icon(
-                          Icons.picture_as_pdf_rounded,
-                          color: neonOrange,
-                          size: 18,
-                        ),
-              ),
-            ),
-          ),
-          // Refresh
-          const SizedBox(width: 8),
-          Obx(() {
-            final loading =
-                controller.isLoadingRevenue.value ||
-                controller.isLoadingBookings.value;
-            return GestureDetector(
-              onTap: loading ? null : controller.fetchAll,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withOpacity(0.08)),
-                ),
-                child:
-                    loading
-                        ? const Padding(
-                          padding: EdgeInsets.all(10),
-                          child: CircularProgressIndicator(
-                            color: neonCyan,
-                            strokeWidth: 2,
-                          ),
-                        )
-                        : const Icon(
-                          Icons.refresh_rounded,
-                          color: Colors.white54,
-                          size: 18,
-                        ),
-              ),
-            );
-          }),
         ],
       ),
     );
@@ -1801,7 +1905,6 @@ class _ReportsPageState extends State<ReportsPage>
   Widget _buildBody() {
     return Column(
       children: [
-        // 1. Revenue
         Obx(
           () =>
               controller.revenue.value != null
@@ -1809,8 +1912,6 @@ class _ReportsPageState extends State<ReportsPage>
                   : _sectionSkeleton('revenue'.tr),
         ),
         const SizedBox(height: 16),
-
-        // 2. Bookings
         Obx(
           () =>
               controller.bookings.value != null
@@ -1818,8 +1919,6 @@ class _ReportsPageState extends State<ReportsPage>
                   : _sectionSkeleton('bookings'.tr),
         ),
         const SizedBox(height: 16),
-
-        // 3. Hourly
         Obx(
           () =>
               controller.hourly.value != null
@@ -1827,8 +1926,6 @@ class _ReportsPageState extends State<ReportsPage>
                   : _sectionSkeleton('peak_hours'.tr),
         ),
         const SizedBox(height: 16),
-
-        // 4. Equipment
         Obx(
           () =>
               controller.equipment.value != null
@@ -1855,8 +1952,6 @@ class _ReportsPageState extends State<ReportsPage>
                 'revenue'.tr,
               ),
               const SizedBox(height: 16),
-
-              // Grand total hero
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -1876,11 +1971,11 @@ class _ReportsPageState extends State<ReportsPage>
                   children: [
                     Text(
                       'grand_total'.tr.toUpperCase(),
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.4),
+                      style: _arabicAwareStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2,
+                        color: Colors.white.withOpacity(0.4),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1891,11 +1986,12 @@ class _ReportsPageState extends State<ReportsPage>
                           ).createShader(b),
                       child: Text(
                         '\$${_fmtNum(r.grandTotal)}',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: _arabicAwareStyle(
                           fontSize: 42,
                           fontWeight: FontWeight.w900,
                           height: 1,
+                          letterSpacing: 0,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -1903,8 +1999,6 @@ class _ReportsPageState extends State<ReportsPage>
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Completed vs Pending row
               Row(
                 children: [
                   Expanded(
@@ -1913,7 +2007,7 @@ class _ReportsPageState extends State<ReportsPage>
                       r.completed.total,
                       neonGreen,
                       sub:
-                          'owner: \$${_fmtNum(r.completed.owner)}  •  player: \$${_fmtNum(r.completed.player)}',
+                          '${'owner_label'.tr}: \$${_fmtNum(r.completed.owner)}  •  ${'player_label'.tr}: \$${_fmtNum(r.completed.player)}',
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1922,14 +2016,13 @@ class _ReportsPageState extends State<ReportsPage>
                       'pending'.tr,
                       r.pendingPay.total,
                       neonOrange,
-                      sub: 'owner: \$${_fmtNum(r.pendingPay.owner)}',
+                      sub:
+                          '${'owner_label'.tr}: \$${_fmtNum(r.pendingPay.owner)}',
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-
-              // Stacked bar — completed vs pending
               _buildRevenueBar(r),
             ],
           ),
@@ -1957,29 +2050,32 @@ class _ReportsPageState extends State<ReportsPage>
         children: [
           Text(
             label.toUpperCase(),
-            style: TextStyle(
-              color: color,
+            style: _arabicAwareStyle(
               fontSize: 9,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
+              color: color,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '\$${_fmtNum(value)}',
-            style: TextStyle(
-              color: Colors.white,
+            style: _arabicAwareStyle(
               fontSize: 18,
               fontWeight: FontWeight.w900,
+              letterSpacing: 0,
+              color: Colors.white,
             ),
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: 3),
             Text(
               sub,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.35),
+              style: _arabicAwareStyle(
                 fontSize: 10,
+                fontWeight: FontWeight.normal,
+                letterSpacing: 0,
+                color: Colors.white.withOpacity(0.35),
               ),
             ),
           ],
@@ -1998,11 +2094,11 @@ class _ReportsPageState extends State<ReportsPage>
       children: [
         Text(
           'distribution'.tr.toUpperCase(),
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.3),
+          style: _arabicAwareStyle(
             fontSize: 9,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.5,
+            color: Colors.white.withOpacity(0.3),
           ),
         ),
         const SizedBox(height: 8),
@@ -2050,7 +2146,6 @@ class _ReportsPageState extends State<ReportsPage>
   Widget _buildBookingsSection(BookingsReport b) {
     final total = b.grandTotal == 0 ? 1 : b.grandTotal;
 
-    // Pie chart data
     final sections = <PieChartSectionData>[
       if (b.completed.total > 0)
         _pieSection(b.completed.total, total, neonGreen, 'completed'.tr),
@@ -2060,6 +2155,8 @@ class _ReportsPageState extends State<ReportsPage>
         _pieSection(b.pendingPay.total, total, neonOrange, 'pending'.tr),
       if (b.other.noShow > 0)
         _pieSection(b.other.noShow, total, neonPurple, 'no_show'.tr),
+      if (b.other.disputed > 0)
+        _pieSection(b.other.disputed, total, neonYellow, 'disputed'.tr),
     ];
 
     return _card(
@@ -2073,12 +2170,8 @@ class _ReportsPageState extends State<ReportsPage>
                 'bookings'.tr,
               ),
               const SizedBox(height: 16),
-
-              // Total hero
               _totalHero(b.grandTotal, neonCyan, 'total_bookings'.tr),
               const SizedBox(height: 16),
-
-              // Pie chart + legend side by side
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -2090,7 +2183,10 @@ class _ReportsPageState extends State<ReportsPage>
                             ? Center(
                               child: Text(
                                 'no_data'.tr,
-                                style: TextStyle(
+                                style: _arabicAwareStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.normal,
+                                  letterSpacing: 0,
                                   color: Colors.white.withOpacity(0.3),
                                 ),
                               ),
@@ -2133,24 +2229,28 @@ class _ReportsPageState extends State<ReportsPage>
                             b.other.noShow,
                             b.grandTotal,
                           ),
+                        if (b.other.disputed > 0)
+                          _bookingLegendRow(
+                            neonYellow,
+                            'disputed'.tr,
+                            b.other.disputed,
+                            b.grandTotal,
+                          ),
                       ],
                     ),
                   ),
                 ],
               ),
-
               const SizedBox(height: 16),
               Divider(color: Colors.white.withOpacity(0.07)),
               const SizedBox(height: 12),
-
-              // Owner vs Player breakdown
               Text(
                 'owner_vs_player'.tr.toUpperCase(),
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.3),
+                style: _arabicAwareStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.5,
+                  color: Colors.white.withOpacity(0.3),
                 ),
               ),
               const SizedBox(height: 10),
@@ -2204,24 +2304,32 @@ class _ReportsPageState extends State<ReportsPage>
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
+              style: _arabicAwareStyle(
                 fontSize: 12,
+                fontWeight: FontWeight.normal,
+                letterSpacing: 0,
+                color: Colors.white.withOpacity(0.6),
               ),
             ),
           ),
           Text(
             '$value',
-            style: TextStyle(
-              color: Colors.white,
+            style: _arabicAwareStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
+              letterSpacing: 0,
+              color: Colors.white,
             ),
           ),
           const SizedBox(width: 6),
           Text(
             '(${pct.toStringAsFixed(0)}%)',
-            style: TextStyle(color: color, fontSize: 11),
+            style: _arabicAwareStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.normal,
+              letterSpacing: 0,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -2251,10 +2359,11 @@ class _ReportsPageState extends State<ReportsPage>
                 ),
                 child: Text(
                   '${pct.toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    color: color,
+                  style: _arabicAwareStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: 0,
+                    color: color,
                   ),
                 ),
               )
@@ -2277,7 +2386,6 @@ class _ReportsPageState extends State<ReportsPage>
                 .reduce(math.max)
                 .toDouble();
 
-    // Build bar chart spots — all 24h, show 0 for missing
     final Map<int, int> minutesByHour = {
       for (final s in h.byHour) s.hour: s.totalBookedMinutes,
     };
@@ -2294,12 +2402,12 @@ class _ReportsPageState extends State<ReportsPage>
             gradient:
                 mins == 0
                     ? null
-                    : LinearGradient(
+                    : const LinearGradient(
                       colors: [neonCyan, neonGreen],
                       begin: Alignment.bottomCenter,
                       end: Alignment.topCenter,
                     ),
-            color: mins == 0 ? Colors.white.withOpacity(0.06) : null,
+            color: mins == 0 ? Colors.white10 : null,
           ),
         ],
       );
@@ -2318,14 +2426,14 @@ class _ReportsPageState extends State<ReportsPage>
               const SizedBox(height: 6),
               Text(
                 '${h.daysInRange} ${'days_in_range'.tr}',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.3),
+                style: _arabicAwareStyle(
                   fontSize: 11,
+                  fontWeight: FontWeight.normal,
+                  letterSpacing: 0,
+                  color: Colors.white.withOpacity(0.3),
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Peak hour badge
               if (slots.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -2348,26 +2456,27 @@ class _ReportsPageState extends State<ReportsPage>
                       const SizedBox(width: 8),
                       Text(
                         'peak_hour'.tr,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.5),
+                        style: _arabicAwareStyle(
                           fontSize: 12,
+                          fontWeight: FontWeight.normal,
+                          letterSpacing: 0,
+                          color: Colors.white.withOpacity(0.5),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         '${h.peakHour.toString().padLeft(2, '0')}:00',
-                        style: const TextStyle(
-                          color: neonOrange,
+                        style: _arabicAwareStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
+                          letterSpacing: 0,
+                          color: neonOrange,
                         ),
                       ),
                     ],
                   ),
                 ),
               const SizedBox(height: 16),
-
-              // Bar chart
               SizedBox(
                 height: 180,
                 child: BarChart(
@@ -2399,17 +2508,17 @@ class _ReportsPageState extends State<ReportsPage>
                           showTitles: true,
                           interval: 3,
                           getTitlesWidget: (v, _) {
-                            final h = v.toInt();
-                            if (h % 3 != 0) return const SizedBox.shrink();
+                            final hh = v.toInt();
+                            if (hh % 3 != 0) return const SizedBox.shrink();
                             return Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Text(
-                                // '${h.toString().padLeft(2, '0')}h',
-                                '${h.toString().padLeft(2, '0')}${'hours_unit'.tr}',
-
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.3),
+                                '${hh.toString().padLeft(2, '0')}${'hours_unit'.tr}',
+                                style: _arabicAwareStyle(
                                   fontSize: 9,
+                                  fontWeight: FontWeight.normal,
+                                  letterSpacing: 0,
+                                  color: Colors.white.withOpacity(0.3),
                                 ),
                               ),
                             );
@@ -2426,13 +2535,12 @@ class _ReportsPageState extends State<ReportsPage>
                           final mins = rod.toY.toInt();
                           if (mins == 0) return null;
                           return BarTooltipItem(
-                            // '${group.x.toString().padLeft(2, '0')}:00\n$mins min',
                             '${group.x.toString().padLeft(2, '0')}:00\n$mins ${'minutes_unit'.tr}',
-
-                            const TextStyle(
-                              color: neonCyan,
+                            _arabicAwareStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
+                              letterSpacing: 0,
+                              color: neonCyan,
                             ),
                           );
                         },
@@ -2445,9 +2553,11 @@ class _ReportsPageState extends State<ReportsPage>
               Center(
                 child: Text(
                   'x_axis_hours'.tr,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.2),
+                  style: _arabicAwareStyle(
                     fontSize: 10,
+                    fontWeight: FontWeight.normal,
+                    letterSpacing: 0,
+                    color: Colors.white.withOpacity(0.2),
                   ),
                 ),
               ),
@@ -2475,8 +2585,6 @@ class _ReportsPageState extends State<ReportsPage>
                 'equipment'.tr,
               ),
               const SizedBox(height: 16),
-
-              // Totals row
               Row(
                 children: [
                   Expanded(
@@ -2505,8 +2613,6 @@ class _ReportsPageState extends State<ReportsPage>
                 ],
               ),
               const SizedBox(height: 12),
-
-              // Revenue chips
               Row(
                 children: [
                   Expanded(
@@ -2527,16 +2633,14 @@ class _ReportsPageState extends State<ReportsPage>
                 ],
               ),
               const SizedBox(height: 16),
-
-              // Per-equipment bar chart (horizontal)
               if (e.byEquipment.isNotEmpty) ...[
                 Text(
                   'by_equipment'.tr.toUpperCase(),
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.3),
+                  style: _arabicAwareStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
+                    color: Colors.white.withOpacity(0.3),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -2569,10 +2673,6 @@ class _ReportsPageState extends State<ReportsPage>
               [neonPurple, neonCyan],
             ];
             final c = colors[idx % colors.length];
-            final shortId =
-                item.clubEquipmentId.length > 8
-                    ? item.clubEquipmentId.substring(0, 8)
-                    : item.clubEquipmentId;
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -2583,30 +2683,33 @@ class _ReportsPageState extends State<ReportsPage>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '#$shortId…',
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.45),
+                        '${item.equipmentName}',
+                        style: _arabicAwareStyle(
                           fontSize: 11,
+                          fontWeight: FontWeight.normal,
+                          letterSpacing: 0,
+                          color: Colors.white.withOpacity(0.45),
                         ),
                       ),
                       Row(
                         children: [
                           Text(
-                            // 'qty: ${item.quantityTotal}',
                             '${'qty_label'.tr}: ${item.quantityTotal}',
-
-                            style: TextStyle(
-                              color: Colors.white.withOpacity(0.4),
+                            style: _arabicAwareStyle(
                               fontSize: 11,
+                              fontWeight: FontWeight.normal,
+                              letterSpacing: 0,
+                              color: Colors.white.withOpacity(0.4),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Text(
                             '\$${_fmtNum(item.revenueTotal)}',
-                            style: TextStyle(
-                              color: c[0],
+                            style: _arabicAwareStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: 0,
+                              color: c[0],
                             ),
                           ),
                         ],
@@ -2642,7 +2745,7 @@ class _ReportsPageState extends State<ReportsPage>
     );
   }
 
-  // ── SHARED PRIMITIVES ─────────────────────────────────────────────────
+  // ── SHARED PRIMITIVES ──────────────────────────────────────────────────
 
   Widget _card({required Widget child, required Color accentColor}) {
     return Container(
@@ -2651,7 +2754,7 @@ class _ReportsPageState extends State<ReportsPage>
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accentColor.withOpacity(0.18), width: 1),
+        border: Border.all(color: accentColor.withOpacity(0.18)),
         boxShadow: [
           BoxShadow(
             color: accentColor.withOpacity(0.06),
@@ -2678,11 +2781,11 @@ class _ReportsPageState extends State<ReportsPage>
         const SizedBox(width: 10),
         Text(
           title.toUpperCase(),
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.5),
+          style: _arabicAwareStyle(
             fontSize: 11,
             fontWeight: FontWeight.w900,
             letterSpacing: 1.5,
+            color: Colors.white.withOpacity(0.5),
           ),
         ),
       ],
@@ -2702,21 +2805,21 @@ class _ReportsPageState extends State<ReportsPage>
         children: [
           Text(
             label.toUpperCase(),
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.35),
+            style: _arabicAwareStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.5,
+              color: Colors.white.withOpacity(0.35),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '$value',
-            style: TextStyle(
-              color: color,
+            style: _arabicAwareStyle(
               fontSize: 38,
               fontWeight: FontWeight.w900,
-              height: 1,
+              letterSpacing: 0,
+              color: color,
             ),
           ),
         ],
@@ -2736,18 +2839,21 @@ class _ReportsPageState extends State<ReportsPage>
         children: [
           Text(
             '$value',
-            style: TextStyle(
-              color: color,
+            style: _arabicAwareStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,
+              letterSpacing: 0,
+              color: color,
             ),
           ),
           const SizedBox(height: 3),
           Text(
             label,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.35),
+            style: _arabicAwareStyle(
               fontSize: 10,
+              fontWeight: FontWeight.normal,
+              letterSpacing: 0,
+              color: Colors.white.withOpacity(0.35),
             ),
             textAlign: TextAlign.center,
           ),
@@ -2768,7 +2874,12 @@ class _ReportsPageState extends State<ReportsPage>
         const SizedBox(width: 6),
         Text(
           '$label $pct',
-          style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 11),
+          style: _arabicAwareStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.normal,
+            letterSpacing: 0,
+            color: Colors.white.withOpacity(0.5),
+          ),
         ),
       ],
     );

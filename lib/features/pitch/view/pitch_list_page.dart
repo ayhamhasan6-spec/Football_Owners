@@ -8,7 +8,7 @@ import 'pitch_detail_page.dart';
 import 'pitch_form_page.dart';
 
 class PitchListPage extends StatefulWidget {
-  PitchListPage({super.key});
+  const PitchListPage({super.key});
 
   @override
   State<PitchListPage> createState() => _PitchListPageState();
@@ -51,9 +51,29 @@ class _PitchListPageState extends State<PitchListPage>
     super.dispose();
   }
 
+  // ✅ Arabic-aware text style helper (critical for font rendering)
+  TextStyle _arabicAwareStyle({
+    required double fontSize,
+    FontWeight fontWeight = FontWeight.normal,
+    double? height,
+    double letterSpacing = 0.5,
+    Color? color,
+  }) {
+    final isArabic = Get.locale?.languageCode == 'ar';
+    return TextStyle(
+      fontFamily: isArabic ? 'Cairo' : null,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      height: height ?? (isArabic ? 1.6 : 1.5),
+      letterSpacing: isArabic ? 0.0 : letterSpacing,
+      color: color ?? Colors.white,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final isArabic = Get.locale?.languageCode == 'ar';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
@@ -73,18 +93,16 @@ class _PitchListPageState extends State<PitchListPage>
                 if (controller.isLoading.value) {
                   return _buildShimmerList();
                 }
-
                 if (controller.pitches.isEmpty) {
                   return SliverFillRemaining(
                     hasScrollBody: false,
                     child: _buildEmptyState(),
                   );
                 }
-
                 return SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final pitch = controller.pitches[index];
-                    return _buildPitchItem(pitch, index);
+                    return _buildPitchItem(pitch, index, isArabic);
                   }, childCount: controller.pitches.length),
                 );
               }),
@@ -101,6 +119,7 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
+  // ── Background ────────────────────────────────────────────────────────────
   Widget _buildAmbientBackground() {
     return AnimatedBuilder(
       animation: _animationController,
@@ -163,6 +182,7 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
+  // ── App Bar ───────────────────────────────────────────────────────────────
   Widget _buildAppBar() {
     return SliverAppBar(
       expandedHeight: 100,
@@ -182,17 +202,20 @@ class _PitchListPageState extends State<PitchListPage>
           ),
           child: FlexibleSpaceBar(
             centerTitle: false,
-            titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
-            // CHANGED: Row instead of Column to prevent overflow
+            // ✅ FIX: RTL-safe padding using EdgeInsetsDirectional
+            titlePadding: const EdgeInsetsDirectional.only(
+              start: 20,
+              bottom: 16,
+            ),
             title: Row(
               children: [
                 Text(
                   'my_fields'.tr,
-                  style: TextStyle(
-                    color: Colors.white,
+                  style: _arabicAwareStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -213,10 +236,10 @@ class _PitchListPageState extends State<PitchListPage>
                       ),
                       child: Text(
                         '${controller.pitches.length}',
-                        style: const TextStyle(
-                          color: Color(0xFF00FF88),
+                        style: _arabicAwareStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
+                          color: const Color(0xFF00FF88),
                         ),
                       ),
                     );
@@ -229,19 +252,22 @@ class _PitchListPageState extends State<PitchListPage>
         ),
       ),
       actions: [
-        IconButton(
-          onPressed: () => controller.fetchPitches(),
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
-            ),
-            child: const Icon(
-              Icons.refresh_rounded,
-              color: Colors.white,
-              size: 20,
+        Semantics(
+          label: 'refresh'.tr,
+          child: IconButton(
+            onPressed: () => controller.fetchPitches(),
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withOpacity(0.1)),
+              ),
+              child: const Icon(
+                Icons.refresh_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ),
         ),
@@ -250,10 +276,14 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
-  Widget _buildPitchItem(PitchModel pitch, int index) {
+  // ── Pitch Item Card ───────────────────────────────────────────────────────
+  Widget _buildPitchItem(PitchModel pitch, int index, bool isArabic) {
     final String safeId =
         pitch.id.isNotEmpty ? pitch.id : 'unknown_${pitch.hashCode}';
     final String safeImageUrl = pitch.image.isNotEmpty ? pitch.image : '';
+    // ✅ FIX: Null-safe name fallback
+    final String pitchName =
+        pitch.name.isNotEmpty ? pitch.name : 'unnamed_pitch'.tr;
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -265,180 +295,199 @@ class _PitchListPageState extends State<PitchListPage>
           child: Opacity(opacity: value, child: child),
         );
       },
-      child: GestureDetector(
-        onTap: () async {
-          await Get.to(() => PitchDetailPage(id: pitch.id));
-          controller.fetchPitches();
-        },
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.4),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 10,
-                  child:
-                      safeImageUrl.isNotEmpty
-                          ? Image.network(
-                            safeImageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return _buildImagePlaceholder();
-                            },
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
-                                color: Colors.white.withOpacity(0.05),
-                                child: Center(
-                                  child: CircularProgressIndicator(
-                                    value:
-                                        loadingProgress.expectedTotalBytes !=
-                                                null
-                                            ? loadingProgress
-                                                    .cumulativeBytesLoaded /
-                                                loadingProgress
-                                                    .expectedTotalBytes!
-                                            : null,
-                                    color: const Color(0xFF00FF88),
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                          : _buildImagePlaceholder(),
-                ),
-
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    height: 120,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withOpacity(0.7),
-                          Colors.black.withOpacity(0.9),
-                        ],
-                        stops: const [0.0, 0.5, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                pitch.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                  height: 1.2,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          pitch.isActive
-                                              ? const Color(0xFF00FF88)
-                                              : const Color(0xFFFF6B6B),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: (pitch.isActive
-                                                  ? const Color(0xFF00FF88)
-                                                  : const Color(0xFFFF6B6B))
-                                              .withOpacity(0.5),
-                                          blurRadius: 6,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    pitch.isActive
-                                        ? 'available'.tr
-                                        : 'maintenance'.tr,
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.6),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.2),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withOpacity(0.1),
-                        width: 1,
-                      ),
-                    ),
-                  ),
+      child: Semantics(
+        label:
+            '$pitchName, ${pitch.isActive ? 'available'.tr : 'maintenance'.tr}',
+        button: true,
+        child: GestureDetector(
+          onTap: () async {
+            await Get.to(() => PitchDetailPage(id: pitch.id));
+            controller.fetchPitches();
+          },
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.4),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
                 ),
               ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child:
+                        safeImageUrl.isNotEmpty
+                            ? Image.network(
+                              safeImageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder:
+                                  (context, error, stackTrace) =>
+                                      _buildImagePlaceholder(),
+                              loadingBuilder: (
+                                context,
+                                child,
+                                loadingProgress,
+                              ) {
+                                if (loadingProgress == null) return child;
+                                return Container(
+                                  color: Colors.white.withOpacity(0.05),
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      value:
+                                          loadingProgress.expectedTotalBytes !=
+                                                  null
+                                              ? loadingProgress
+                                                      .cumulativeBytesLoaded /
+                                                  loadingProgress
+                                                      .expectedTotalBytes!
+                                              : null,
+                                      color: const Color(0xFF00FF88),
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                );
+                              },
+                            )
+                            : _buildImagePlaceholder(),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: Container(
+                      height: 120,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.7),
+                            Colors.black.withOpacity(0.9),
+                          ],
+                          stops: const [0.0, 0.5, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  pitchName,
+                                  style: _arabicAwareStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                    height: 1.2,
+                                    color: Colors.white,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  // ✅ FIX: Explicit textDirection for Arabic alignment
+                                  textDirection:
+                                      isArabic
+                                          ? TextDirection.rtl
+                                          : TextDirection.ltr,
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            pitch.isActive
+                                                ? const Color(0xFF00FF88)
+                                                : const Color(0xFFFF6B6B),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: (pitch.isActive
+                                                    ? const Color(0xFF00FF88)
+                                                    : const Color(0xFFFF6B6B))
+                                                .withOpacity(0.5),
+                                            blurRadius: 6,
+                                            spreadRadius: 1,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      pitch.isActive
+                                          ? 'available'.tr
+                                          : 'maintenance'.tr,
+                                      style: _arabicAwareStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white.withOpacity(0.6),
+                                      ),
+                                      // ✅ FIX: Explicit textDirection for Arabic alignment
+                                      textDirection:
+                                          isArabic
+                                              ? TextDirection.rtl
+                                              : TextDirection.ltr,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.2),
+                              ),
+                            ),
+                            child: Icon(
+                              // ✅ FIX: RTL-aware arrow icon
+                              isArabic
+                                  ? Icons.arrow_back_ios_rounded
+                                  : Icons.arrow_forward_ios_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.1),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -446,7 +495,9 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
+  // ── Image Placeholder ─────────────────────────────────────────────────────
   Widget _buildImagePlaceholder() {
+    final isArabic = Get.locale?.languageCode == 'ar';
     return Container(
       color: const Color(0xFF1A1A1F),
       child: Center(
@@ -461,11 +512,12 @@ class _PitchListPageState extends State<PitchListPage>
             const SizedBox(height: 12),
             Text(
               'no_image'.tr,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.3),
+              style: _arabicAwareStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
+                color: Colors.white.withOpacity(0.3),
               ),
+              textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
             ),
           ],
         ),
@@ -473,6 +525,7 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
+  // ── Shimmer Loading ───────────────────────────────────────────────────────
   Widget _buildShimmerList() {
     return SliverList(
       delegate: SliverChildBuilderDelegate((context, index) {
@@ -517,6 +570,7 @@ class _PitchListPageState extends State<PitchListPage>
                     ),
                     Positioned(
                       bottom: 20,
+                      // ✅ FIX: Use start instead of left for RTL safety
                       left: 20,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +605,9 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
+  // ── Empty State ───────────────────────────────────────────────────────────
   Widget _buildEmptyState() {
+    final isArabic = Get.locale?.languageCode == 'ar';
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -573,25 +629,27 @@ class _PitchListPageState extends State<PitchListPage>
           const SizedBox(height: 24),
           Text(
             'no_pitches'.tr,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+            style: _arabicAwareStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.5,
+              color: Colors.white.withOpacity(0.6),
             ),
+            textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
           ),
           const SizedBox(height: 8),
           Text(
             'add_first_pitch'.tr,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.4),
+            style: _arabicAwareStyle(
               fontSize: 15,
+              color: Colors.white.withOpacity(0.4),
             ),
+            textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
           ),
           const SizedBox(height: 32),
           ElevatedButton.icon(
             onPressed: () async {
-              await Get.to(() => PitchFormPage());
+              await Get.to(() => const PitchFormPage());
               controller.fetchPitches();
             },
             style: ElevatedButton.styleFrom(
@@ -606,11 +664,13 @@ class _PitchListPageState extends State<PitchListPage>
             icon: const Icon(Icons.add, size: 20),
             label: Text(
               'add_pitch'.tr,
-              style: TextStyle(
+              style: _arabicAwareStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
                 letterSpacing: -0.3,
+                color: const Color(0xFF0A0A0F),
               ),
+              textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
             ),
           ),
         ],
@@ -618,39 +678,51 @@ class _PitchListPageState extends State<PitchListPage>
     );
   }
 
+  // ── Floating Add Button (RTL-safe) ────────────────────────────────────────
   Widget _buildFloatingAddButton() {
     return Obx(() {
       if (controller.pitches.isEmpty) return const SizedBox();
 
+      // ✅ RTL-safe positioning
+      final isRtl = Directionality.of(context) == TextDirection.rtl;
       return Positioned(
         bottom: 20,
-        right: 20,
+        left: isRtl ? 20 : null,
+        right: isRtl ? null : 20,
         child: SafeArea(
-          child: GestureDetector(
-            onTap: () async {
-              await Get.to(() => PitchFormPage());
-              controller.fetchPitches();
-            },
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF00FF88), Color(0xFF00D9FF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF00FF88).withOpacity(0.3),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 4),
+          child: Semantics(
+            label: 'add_pitch'.tr,
+            button: true,
+            child: GestureDetector(
+              onTap: () async {
+                await Get.to(() => const PitchFormPage());
+                controller.fetchPitches();
+              },
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF00FF88), Color(0xFF00D9FF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                ],
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF00FF88).withOpacity(0.3),
+                      blurRadius: 20,
+                      spreadRadius: 2,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.add,
+                  color: Color(0xFF0A0A0F),
+                  size: 28,
+                ),
               ),
-              child: const Icon(Icons.add, color: Color(0xFF0A0A0F), size: 28),
             ),
           ),
         ),

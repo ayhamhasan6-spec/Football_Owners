@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:football_owner/core/localization/language_service.dart';
 import 'package:football_owner/core/localization/translation_service.dart';
 import 'package:football_owner/core/services/cache_service.dart';
 import 'package:football_owner/core/services/connectivity_service.dart';
+import 'package:football_owner/core/services/notification_service.dart';
 import 'package:football_owner/core/services/token_service.dart';
 import 'package:football_owner/features/booking/controller/booking_controller.dart';
 import 'package:football_owner/features/pitch/controller/pitch_controller.dart';
@@ -49,6 +51,17 @@ Future<void> main() async {
   Get.put(ConnectivityService(), permanent: true);
   // Get.put(PitchController(), permanent: true);
   // Get.put(BookingController(), permanent: true);
+
+  // ── 5. Firebase & Notifications ────────────────────────────────────────────
+  try {
+    await Firebase.initializeApp(); // ← ✅ Critical: Call this BEFORE NotificationService
+    print("✅ Firebase initialized");
+  } catch (e) {
+    print("❌ Firebase init failed: $e");
+    // Optional: show user-friendly error or continue without notifications
+  }
+
+  Get.put(NotificationService(), permanent: true);
 
   // ── 5. Date formatting ─────────────────────────────────────────────────────
   await Future.wait([

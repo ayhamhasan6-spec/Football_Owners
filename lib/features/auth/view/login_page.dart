@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:flutter/foundation.dart'; // for kIsWeb
 import '../controller/login_controller.dart';
 
 class LoginPage extends StatefulWidget {
@@ -74,6 +75,25 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // ✅ Arabic-aware text style helper (fixes letter-spacing issues)
+  TextStyle _arabicAwareStyle({
+    required double fontSize,
+    FontWeight fontWeight = FontWeight.normal,
+    double? height,
+    double letterSpacing = 0.5,
+    Color? color,
+  }) {
+    final isArabic = Get.locale?.languageCode == 'ar';
+    return TextStyle(
+      fontFamily: isArabic ? 'Cairo' : null,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      height: height ?? (isArabic ? 1.6 : 1.5),
+      letterSpacing: isArabic ? 0.0 : letterSpacing,
+      color: color ?? Colors.white,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     SystemChrome.setSystemUIOverlayStyle(
@@ -83,39 +103,43 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
       ),
     );
 
-    return Scaffold(
-      backgroundColor: deepSpace,
-      body: Stack(
-        children: [
-          _buildBackground(),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 20,
-                ),
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: SlideTransition(
-                    position: _slideAnimation,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildHeader(),
-                        const SizedBox(height: 52),
-                        _buildFormContainer(),
-                        const SizedBox(height: 24),
-                        _buildFooter(),
-                      ],
+    // ✅ Tap outside to dismiss keyboard
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: deepSpace,
+        body: Stack(
+          children: [
+            _buildBackground(),
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 20,
+                  ),
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildHeader(),
+                          const SizedBox(height: 52),
+                          _buildFormContainer(),
+                          const SizedBox(height: 24),
+                          _buildFooter(),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -171,20 +195,15 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
   Widget _buildHeader() {
     return Column(
       children: [
-        // Logo image replaces the text title
-        Image.asset(
-          'assets/images/7.png',
-          height: 175, // ← change this number to resize the logo
-          fit: BoxFit.contain,
-        ),
+        Image.asset('assets/images/7.png', height: 175, fit: BoxFit.contain),
         const SizedBox(height: 16),
         Text(
           'app_subtitle'.tr,
-          style: TextStyle(
+          style: _arabicAwareStyle(
             fontSize: 13,
-            color: Colors.white.withOpacity(0.40),
-            letterSpacing: 2,
             fontWeight: FontWeight.w400,
+            letterSpacing: 2,
+            color: Colors.white.withOpacity(0.40),
           ),
         ),
       ],
@@ -211,9 +230,16 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(10),
           ],
+          textInputAction: TextInputAction.next,
+          onEditingComplete:
+              () => FocusScope.of(context).requestFocus(passFocus),
           onChanged: (v) {
             phoneText.value = v;
             controller.phone.value = v;
+            // ✅ Clear error when user types
+            if (controller.errorMessage.value.isNotEmpty) {
+              controller.errorMessage.value = '';
+            }
           },
         ),
 
@@ -231,6 +257,8 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
             isFocused: isPassFocused,
             textObs: passText,
             obscureText: !showPassword.value,
+            textInputAction: TextInputAction.done,
+            onEditingComplete: () => FocusScope.of(context).unfocus(),
             suffixIcon: GestureDetector(
               onTap: () => showPassword.value = !showPassword.value,
               child: Icon(
@@ -247,6 +275,9 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
             onChanged: (v) {
               passText.value = v;
               controller.password.value = v;
+              if (controller.errorMessage.value.isNotEmpty) {
+                controller.errorMessage.value = '';
+              }
             },
           ),
         ),
@@ -278,10 +309,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                           Expanded(
                             child: Text(
                               controller.errorMessage.value,
-                              style: const TextStyle(
-                                color: Colors.redAccent,
-                                fontWeight: FontWeight.w600,
+                              style: _arabicAwareStyle(
                                 fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.redAccent,
                               ),
                             ),
                           ),
@@ -299,7 +330,6 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
   }
 
   // ── UNDERLINE INPUT FIELD ──────────────────────────────────────────────────
-  // No container box — just a bottom line that glows in accent color on focus.
 
   Widget _buildUnderlineField({
     required TextEditingController controller,
@@ -315,11 +345,14 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     List<TextInputFormatter>? inputFormatters,
     Widget? suffixIcon,
     required Function(String) onChanged,
+    TextInputAction? textInputAction,
+    VoidCallback? onEditingComplete,
   }) {
     return Obx(() {
       final focused = isFocused.value;
       final hasText = textObs.value.isNotEmpty;
       final active = focused || hasText;
+      // final isLoading = controller.isLoading.value;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,17 +367,18 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
               child: Text(
                 label.toUpperCase(),
                 style: TextStyle(
+                  fontFamily: Get.locale?.languageCode == 'ar' ? 'Cairo' : null,
                   color: accentColor,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
+                  letterSpacing: Get.locale?.languageCode == 'ar' ? 0.0 : 1.5,
                 ),
               ),
             ),
           ),
           const SizedBox(height: 4),
 
-          // Input row — no box, transparent
+          // Input row
           Row(
             children: [
               // Leading icon
@@ -358,8 +392,6 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
               // Text field
               Expanded(
                 child: Theme(
-                  // Override any app-level InputDecorationTheme that adds
-                  // a grey fill or underline — we draw our own bottom line.
                   data: Theme.of(context).copyWith(
                     inputDecorationTheme: const InputDecorationTheme(
                       filled: false,
@@ -376,17 +408,18 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                     obscureText: obscureText,
                     keyboardType: keyboardType,
                     inputFormatters: inputFormatters,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    textInputAction: textInputAction,
+                    onEditingComplete: onEditingComplete,
+                    // enabled: !isLoading, // ✅ Disable while loading
+                    style: _arabicAwareStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
                     ),
                     decoration: InputDecoration(
                       hintText: hint,
-                      hintStyle: TextStyle(
-                        color: Colors.white.withOpacity(0.22),
+                      hintStyle: _arabicAwareStyle(
                         fontSize: 15,
-                      ),
+                      ).copyWith(color: Colors.white.withOpacity(0.22)),
                       filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -396,7 +429,10 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                       suffixIcon:
                           suffixIcon != null
                               ? Padding(
-                                padding: const EdgeInsets.only(left: 8),
+                                // ✅ RTL-safe padding
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: 8,
+                                ),
                                 child: suffixIcon,
                               )
                               : null,
@@ -410,7 +446,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
 
           const SizedBox(height: 6),
 
-          // Bottom line — glows in accent color when active
+          // Bottom line
           AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             height: focused ? 2.0 : 1.0,
@@ -451,7 +487,34 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
             isLoading
                 ? null
                 : () {
+                  // ✅ Form validation before API call
+                  if (phoneController.text.trim().length != 10) {
+                    Get.snackbar(
+                      'error'.tr,
+                      'phone_must_be_10_digits'.tr,
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: Colors.red.withOpacity(0.1),
+                      colorText: Colors.redAccent,
+                      duration: const Duration(seconds: 3),
+                    );
+                    return;
+                  }
+                  if (passController.text.isEmpty) {
+                    Get.snackbar(
+                      'error'.tr,
+                      'required_field'.tr,
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: Colors.red.withOpacity(0.1),
+                      colorText: Colors.redAccent,
+                      duration: const Duration(seconds: 3),
+                    );
+                    return;
+                  }
+
                   HapticFeedback.mediumImpact();
+                  FocusScope.of(
+                    context,
+                  ).unfocus(); // ✅ Dismiss keyboard before navigation
                   controller.login();
                 },
         child: AnimatedContainer(
@@ -500,11 +563,11 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                       children: [
                         Text(
                           'sign_in'.tr.toUpperCase(),
-                          style: const TextStyle(
-                            color: deepSpace,
-                            fontWeight: FontWeight.w900,
+                          style: _arabicAwareStyle(
                             fontSize: 15,
+                            fontWeight: FontWeight.w900,
                             letterSpacing: 2,
+                            color: deepSpace,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -521,13 +584,17 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
     });
   }
 
-  // ── FOOTER — copyright only ────────────────────────────────────────────────
+  // ── FOOTER ─────────────────────────────────────────────────────────────────
 
   Widget _buildFooter() {
     return Text(
       'copyright'.tr,
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.20)),
+      style: _arabicAwareStyle(
+        fontSize: 11,
+        color: Colors.white.withOpacity(0.20),
+        fontWeight: FontWeight.w400,
+      ),
     );
   }
 }

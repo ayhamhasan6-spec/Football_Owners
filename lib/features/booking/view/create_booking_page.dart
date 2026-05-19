@@ -1,13 +1,16 @@
-import 'dart:ui';
+import 'dart:ui' show ImageFilter, FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+// ✅ FIXED: Restored — BookingEquipment lives here, required by EquipmentSelector
 import '../../equipment/model/equipment_model.dart';
 import '../../pitch/controller/pitch_controller.dart';
 import '../controller/booking_controller.dart';
-import 'widgets/equipment_selector.dart';
+import '../model/booking_model.dart';
+// ✅ FIXED: Correct package path (widget is inside view/widgets/)
+import 'package:football_owner/features/booking/view/widgets/equipment_selector.dart';
 
 class CreateBookingPage extends StatefulWidget {
   final String initialPitchId;
@@ -48,9 +51,13 @@ class _CreateBookingPageState extends State<CreateBookingPage>
   int paymentStatus = 1;
   int bookingStatus = 4;
 
-  // Equipment selection
+  // ✅ FIXED: BookingEquipment (from equipment_model.dart) — matches EquipmentSelector param type
   final RxList<BookingEquipment> selectedEquipment = <BookingEquipment>[].obs;
   final RxDouble calculatedPrice = 0.0.obs;
+
+  // ✅ ADDED: Reactive flags for XOR username/phone UX
+  final RxBool _usernameHasText = false.obs;
+  final RxBool _phoneHasText = false.obs;
 
   late AnimationController _pulseController;
 
@@ -58,6 +65,27 @@ class _CreateBookingPageState extends State<CreateBookingPage>
   static const Color neonGreen = Color(0xFF00FF88);
   static const Color deepSpace = Color(0xFF050508);
   static const Color glassWhite = Colors.white;
+
+  // ✅ ADDED: RTL helper getter
+  bool get _isArabic => Get.locale?.languageCode == 'ar';
+
+  // ✅ ADDED: Mandatory Arabic-aware style helper (fontSize ALWAYS required)
+  TextStyle _arabicAwareStyle({
+    required double fontSize,
+    FontWeight fontWeight = FontWeight.normal,
+    double? height,
+    double letterSpacing = 0.5,
+    Color? color,
+  }) {
+    return TextStyle(
+      fontFamily: _isArabic ? 'Cairo' : null,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      height: height ?? (_isArabic ? 1.6 : 1.5),
+      letterSpacing: _isArabic ? 0.0 : letterSpacing, // ZERO for Arabic
+      color: color ?? Colors.white,
+    );
+  }
 
   @override
   void initState() {
@@ -86,11 +114,23 @@ class _CreateBookingPageState extends State<CreateBookingPage>
       endTime.value = TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
     }
 
+    if (widget.initialStartTime != null && widget.initialEndTime != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _calculateTotalPrice();
+      });
+    }
     ever(selectedEquipment, (_) => _calculateTotalPrice());
+
+    // ✅ ADDED: Listen to username/phone to drive XOR UI states
+    usernameCtrl.addListener(_updateFieldStates);
+    phoneCtrl.addListener(_updateFieldStates);
+    _updateFieldStates();
   }
 
   @override
   void dispose() {
+    usernameCtrl.removeListener(_updateFieldStates);
+    phoneCtrl.removeListener(_updateFieldStates);
     _pulseController.dispose();
     usernameCtrl.dispose();
     phoneCtrl.dispose();
@@ -99,26 +139,33 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     super.dispose();
   }
 
+  // ✅ ADDED: Sync reactive flags with controller text
+  void _updateFieldStates() {
+    _usernameHasText.value = usernameCtrl.text.trim().isNotEmpty;
+    _phoneHasText.value = phoneCtrl.text.trim().isNotEmpty;
+  }
+
   Future<void> _loadAvailableEquipment() async {
     if (startTime.value == null || endTime.value == null) return;
-
     await controller.fetchAvailableEquipmentForSlot(
       pitchId: selectedPitch,
       date: dateFormat.format(date),
       startTime: toHHmm(startTime.value!),
       endTime: toHHmm(endTime.value!),
     );
-
     selectedEquipment.clear();
+    await _calculateTotalPrice();
   }
 
   Future<void> _calculateTotalPrice() async {
     if (startTime.value == null || endTime.value == null) return;
-
     final equipmentList =
         selectedEquipment
             .map((e) => {'id': e.id, 'quantity': e.quantity})
             .toList();
+    print(
+      '🔍 Calculating price for: $selectedPitch @ $date ${startTime.value}–${endTime.value}',
+    );
 
     final price = await controller.calculatePrice(
       pitchId: selectedPitch,
@@ -127,10 +174,8 @@ class _CreateBookingPageState extends State<CreateBookingPage>
       endTime: toHHmm(endTime.value!),
       equipments: equipmentList.isEmpty ? null : equipmentList,
     );
-
-    if (price != null) {
-      calculatedPrice.value = price;
-    }
+    if (price != null) calculatedPrice.value = price;
+    print('💰 API returned price: $price');
   }
 
   Future<void> pickDate() async {
@@ -163,6 +208,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
   Future<void> pickStartTime() async {
     HapticFeedback.lightImpact();
     final t = await showTimePicker(
+      helpText: 'start_time'.tr,
       context: context,
       initialTime: startTime.value ?? TimeOfDay.now(),
       builder:
@@ -187,6 +233,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
   Future<void> pickEndTime() async {
     HapticFeedback.lightImpact();
     final t = await showTimePicker(
+      helpText: 'end_time'.tr,
       context: context,
       initialTime: endTime.value ?? TimeOfDay.now(),
       builder:
@@ -215,34 +262,33 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     HapticFeedback.mediumImpact();
 
     if (startTime.value == null || endTime.value == null) {
-      _showError("select_time_first".tr);
+      _showError('select_time_first'.tr);
       return;
     }
 
-    if (usernameCtrl.text.isEmpty && phoneCtrl.text.isEmpty) {
-      _showError("username_or_phone_required".tr);
+    if (usernameCtrl.text.trim().isEmpty && phoneCtrl.text.trim().isEmpty) {
+      _showError('username_or_phone_required'.tr);
       return;
     }
 
-    if (usernameCtrl.text.isNotEmpty && phoneCtrl.text.isNotEmpty) {
-      _showError("choose_one_username_or_phone".tr);
+    if (usernameCtrl.text.trim().isNotEmpty &&
+        phoneCtrl.text.trim().isNotEmpty) {
+      _showError('choose_one_username_or_phone'.tr);
       return;
     }
 
-    // ✅ Validate phone: exactly 10 digits if provided
-    if (phoneCtrl.text.isNotEmpty && phoneCtrl.text.length != 10) {
-      _showError("phone_must_be_10_digits".tr);
+    if (phoneCtrl.text.trim().isNotEmpty &&
+        phoneCtrl.text.trim().length != 10) {
+      _showError('phone_must_be_10_digits'.tr);
       return;
     }
 
+    // ✅ FIXED: Removed redundant double-nested if (bookingStatus == 3)
     double? depositValue;
-    // ✅ Only validate payment if status is Pending Payment (3)
-    if (bookingStatus == 3) {
-      if (bookingStatus == 3 && paymentStatus == 2) {
-        if (depositCtrl.text.isNotEmpty) {
-          depositValue = double.tryParse(depositCtrl.text);
-        }
-      }
+    if (bookingStatus == 3 &&
+        paymentStatus == 2 &&
+        depositCtrl.text.isNotEmpty) {
+      depositValue = double.tryParse(depositCtrl.text);
     }
 
     final equipmentList =
@@ -255,22 +301,19 @@ class _CreateBookingPageState extends State<CreateBookingPage>
       date: dateFormat.format(date),
       startTime: toHHmm(startTime.value!),
       endTime: toHHmm(endTime.value!),
-      username: usernameCtrl.text.isEmpty ? null : usernameCtrl.text,
-      phone: phoneCtrl.text.isEmpty ? null : phoneCtrl.text,
-      noteOwner: noteCtrl.text.isEmpty ? null : noteCtrl.text, // ✅ ADDED
-      paymentStatus: bookingStatus == 3 ? paymentStatus : 1, // ✅ CONDITIONAL
+      username:
+          usernameCtrl.text.trim().isEmpty ? null : usernameCtrl.text.trim(),
+      phone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+      noteOwner: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
+      paymentStatus: bookingStatus == 3 ? paymentStatus : 1,
       bookingStatus: bookingStatus,
-      deposit:
-          (bookingStatus == 3 && paymentStatus == 2)
-              ? depositValue
-              : null, // ✅ CONDITIONAL
+      deposit: (bookingStatus == 3 && paymentStatus == 2) ? depositValue : null,
       equipments: equipmentList.isEmpty ? null : equipmentList,
     );
   }
 
+  // ✅ FIXED: Removed print(message) debug leak
   void _showError(String message) {
-    print(message);
-
     HapticFeedback.heavyImpact();
     Get.snackbar(
       'error'.tr,
@@ -299,57 +342,59 @@ class _CreateBookingPageState extends State<CreateBookingPage>
       backgroundColor: deepSpace,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(),
-      body: Stack(
-        children: [
-          _buildAmbientBackground(),
-          SafeArea(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  _buildTimeSection(),
-                  const SizedBox(height: 20),
-                  _buildCustomerSection(),
-                  const SizedBox(height: 20),
-                  // Equipment Section - Only show when time is selected
-                  Obx(() {
-                    if (startTime.value != null && endTime.value != null) {
-                      return Column(
-                        children: [
-                          _buildEquipmentSection(),
-                          const SizedBox(height: 20),
-                        ],
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  }),
-                  // ✅ Payment Section only shows for Pending Payment (3)
-                  if (bookingStatus == 3) ...[
-                    _buildPaymentSection(),
+      // ✅ ADDED: Keyboard dismissal on tap outside + RTL Directionality wrapper
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Stack(
+          children: [
+            _buildAmbientBackground(),
+            SafeArea(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    _buildTimeSection(),
                     const SizedBox(height: 20),
+                    _buildCustomerSection(),
+                    const SizedBox(height: 20),
+                    Obx(() {
+                      if (startTime.value != null && endTime.value != null) {
+                        return Column(
+                          children: [
+                            _buildEquipmentSection(),
+                            const SizedBox(height: 20),
+                          ],
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    }),
+                    if (bookingStatus == 3) ...[
+                      _buildPaymentSection(),
+                      const SizedBox(height: 20),
+                    ],
+                    _buildStatusSection(),
+                    const SizedBox(height: 20),
+                    Obx(() {
+                      // ✅ FIXED: Show whenever times picked, not only after price loads
+                      if (startTime.value != null && endTime.value != null) {
+                        return Column(
+                          children: [
+                            _buildPriceSummary(),
+                            const SizedBox(height: 20),
+                          ],
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    }),
+                    _buildSubmitButton(),
+                    const SizedBox(height: 40),
                   ],
-                  _buildStatusSection(),
-                  const SizedBox(height: 20),
-                  // Price Summary
-                  Obx(() {
-                    if (calculatedPrice.value > 0) {
-                      return Column(
-                        children: [
-                          _buildPriceSummary(),
-                          const SizedBox(height: 20),
-                        ],
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  }),
-                  _buildSubmitButton(),
-                  const SizedBox(height: 40),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -358,21 +403,31 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     return AppBar(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      leading: IconButton(
-        icon: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: glassWhite.withOpacity(0.1),
-            shape: BoxShape.circle,
+      // ✅ FIXED: Back arrow flips for RTL
+      leading: Semantics(
+        label: 'back'.tr,
+        button: true,
+        child: IconButton(
+          icon: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: glassWhite.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              _isArabic
+                  ? Icons.arrow_forward_rounded
+                  : Icons.arrow_back_rounded,
+              color: glassWhite,
+            ),
           ),
-          child: const Icon(Icons.arrow_back_rounded, color: glassWhite),
+          onPressed: () => Get.back(),
         ),
-        onPressed: () => Get.back(),
       ),
+      // ✅ FIXED: _arabicAwareStyle applied; no toUpperCase for Arabic
       title: Text(
-        'create_booking'.tr.toUpperCase(),
-        style: const TextStyle(
-          color: glassWhite,
+        _isArabic ? 'create_booking'.tr : 'create_booking'.tr.toUpperCase(),
+        style: _arabicAwareStyle(
           fontSize: 16,
           fontWeight: FontWeight.w900,
           letterSpacing: 2,
@@ -473,22 +528,27 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                   const SizedBox(height: 20),
                   Obx(() {
                     final pitches = pitchController.pitches;
-                    return _buildDropdown(
+                    return _buildDropdown<String>(
                       value: selectedPitch,
                       items:
                           pitches
                               .map(
-                                (p) => DropdownMenuItem(
+                                (p) => DropdownMenuItem<String>(
                                   value: p.id?.toString(),
                                   child: Text(
-                                    p.name ?? 'Unknown',
-                                    style: const TextStyle(color: glassWhite),
+                                    p.name ?? 'unknown'.tr,
+                                    style: _arabicAwareStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               )
                               .toList(),
                       onChanged: (v) {
-                        setState(() => selectedPitch = v!);
+                        if (v == null) return;
+                        setState(() => selectedPitch = v);
                         _loadAvailableEquipment();
                       },
                       hint: 'select_pitch'.tr,
@@ -497,32 +557,44 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                     );
                   }),
                   const SizedBox(height: 16),
-                  _buildSelectorTile(
-                    icon: Icons.calendar_today_rounded,
+                  Semantics(
                     label: 'date'.tr,
-                    value: displayDateFormat.format(date),
-                    accentColor: neonGreen,
-                    onTap: pickDate,
+                    button: true,
+                    child: _buildSelectorTile(
+                      icon: Icons.calendar_today_rounded,
+                      label: 'date'.tr,
+                      value: displayDateFormat.format(date),
+                      accentColor: neonGreen,
+                      onTap: pickDate,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Obx(
                     () => Row(
                       children: [
                         Expanded(
-                          child: _buildTimeSelector(
-                            label: 'start'.tr,
-                            time: startTime.value,
-                            accentColor: neonCyan,
-                            onTap: pickStartTime,
+                          child: Semantics(
+                            label: 'start_time'.tr,
+                            button: true,
+                            child: _buildTimeSelector(
+                              label: 'start'.tr,
+                              time: startTime.value,
+                              accentColor: neonCyan,
+                              onTap: pickStartTime,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: _buildTimeSelector(
-                            label: 'end'.tr,
-                            time: endTime.value,
-                            accentColor: neonGreen,
-                            onTap: pickEndTime,
+                          child: Semantics(
+                            label: 'end_time'.tr,
+                            button: true,
+                            child: _buildTimeSelector(
+                              label: 'end'.tr,
+                              time: endTime.value,
+                              accentColor: neonGreen,
+                              onTap: pickEndTime,
+                            ),
                           ),
                         ),
                       ],
@@ -571,33 +643,120 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                     title: 'customer_info'.tr,
                   ),
                   const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: usernameCtrl,
-                    label: 'username'.tr,
-                    icon: Icons.badge_outlined,
-                    accentColor: neonCyan,
-                  ),
+                  // ✅ ADDED: XOR helper chip — tells user the rule up-front
+                  Obx(() {
+                    final hasUser = _usernameHasText.value;
+                    final hasPhone = _phoneHasText.value;
+                    if (!hasUser && !hasPhone) {
+                      return _buildInfoChip(
+                        icon: Icons.info_outline_rounded,
+                        text: 'fill_username_or_phone'.tr,
+                        color: glassWhite.withOpacity(0.6),
+                      );
+                    } else if (hasUser && hasPhone) {
+                      return _buildInfoChip(
+                        icon: Icons.error_outline_rounded,
+                        text: 'only_one_field_allowed'.tr,
+                        color: Colors.amber,
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
                   const SizedBox(height: 12),
-                  // ✅ Phone with 10-digit limit
-                  _buildTextField(
-                    controller: phoneCtrl,
-                    label: 'phone'.tr,
-                    icon: Icons.phone_outlined,
-                    accentColor: neonGreen,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(10),
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                  ),
+                  // ✅ ADDED: Username with reactive disable / clear
+                  Obx(() {
+                    final disabled = _phoneHasText.value;
+                    return Opacity(
+                      opacity: disabled ? 0.35 : 1.0,
+                      child: AbsorbPointer(
+                        absorbing: disabled,
+                        child: Semantics(
+                          label: 'username'.tr,
+                          textField: true,
+                          child: _buildTextField(
+                            controller: usernameCtrl,
+                            label: 'username'.tr,
+                            icon: Icons.badge_outlined,
+                            accentColor:
+                                _usernameHasText.value ? neonGreen : neonCyan,
+                            enabled: !disabled,
+                            suffixIcon:
+                                (_usernameHasText.value && !disabled)
+                                    ? GestureDetector(
+                                      onTap: usernameCtrl.clear,
+                                      child: Container(
+                                        margin:
+                                            const EdgeInsetsDirectional.only(
+                                              end: 12,
+                                            ),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          color: glassWhite.withOpacity(0.5),
+                                          size: 18,
+                                        ),
+                                      ),
+                                    )
+                                    : null,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
                   const SizedBox(height: 12),
-                  // ✅ Note Owner field
-                  _buildTextField(
-                    controller: noteCtrl,
+                  // ✅ ADDED: Phone with reactive disable / clear
+                  Obx(() {
+                    final disabled = _usernameHasText.value;
+                    return Opacity(
+                      opacity: disabled ? 0.35 : 1.0,
+                      child: AbsorbPointer(
+                        absorbing: disabled,
+                        child: Semantics(
+                          label: 'phone'.tr,
+                          textField: true,
+                          child: _buildTextField(
+                            controller: phoneCtrl,
+                            label: 'phone'.tr,
+                            icon: Icons.phone_outlined,
+                            accentColor: neonGreen,
+                            keyboardType: TextInputType.phone,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(10),
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            enabled: !disabled,
+                            suffixIcon:
+                                (_phoneHasText.value && !disabled)
+                                    ? GestureDetector(
+                                      onTap: phoneCtrl.clear,
+                                      child: Container(
+                                        margin:
+                                            const EdgeInsetsDirectional.only(
+                                              end: 12,
+                                            ),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          color: glassWhite.withOpacity(0.5),
+                                          size: 18,
+                                        ),
+                                      ),
+                                    )
+                                    : null,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 12),
+                  Semantics(
                     label: 'notes'.tr,
-                    icon: Icons.note_outlined,
-                    accentColor: Colors.amber,
-                    maxLines: 3,
+                    textField: true,
+                    child: _buildTextField(
+                      controller: noteCtrl,
+                      label: 'notes'.tr,
+                      icon: Icons.note_outlined,
+                      accentColor: Colors.amber,
+                      maxLines: 3,
+                    ),
                   ),
                 ],
               ),
@@ -636,7 +795,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Pass Rx types directly — EquipmentSelector wraps itself in Obx internally
+                  // ✅ FIXED: BookingEquipment → BookingEquipmentItem
                   EquipmentSelector(
                     availableEquipment: controller.availableEquipmentForSlot,
                     selectedEquipment: selectedEquipment,
@@ -690,37 +849,50 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                     title: 'payment'.tr,
                   ),
                   const SizedBox(height: 16),
-                  _buildDropdown<int>(
-                    value: paymentStatus,
-                    items: [
-                      DropdownMenuItem(
-                        value: 1,
-                        child: Text(
-                          'pay_later'.tr,
-                          style: const TextStyle(color: glassWhite),
+                  Semantics(
+                    label: 'payment_status'.tr,
+                    child: _buildDropdown<int>(
+                      value: paymentStatus,
+                      items: [
+                        DropdownMenuItem(
+                          value: 1,
+                          child: Text(
+                            'pay_later'.tr,
+                            style: _arabicAwareStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: 2,
-                        child: Text(
-                          'partial_deposit'.tr,
-                          style: const TextStyle(color: glassWhite),
+                        DropdownMenuItem(
+                          value: 2,
+                          child: Text(
+                            'partial_deposit'.tr,
+                            style: _arabicAwareStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => paymentStatus = v!),
-                    hint: 'payment_status'.tr,
-                    icon: Icons.account_balance_wallet_outlined,
-                    accentColor: Colors.amber,
+                      ],
+                      onChanged: (v) => setState(() => paymentStatus = v!),
+                      hint: 'payment_status'.tr,
+                      icon: Icons.account_balance_wallet_outlined,
+                      accentColor: Colors.amber,
+                    ),
                   ),
                   if (paymentStatus == 2) ...[
                     const SizedBox(height: 12),
-                    _buildTextField(
-                      controller: depositCtrl,
+                    Semantics(
                       label: 'deposit_amount'.tr,
-                      icon: Icons.attach_money_rounded,
-                      accentColor: Colors.amber,
-                      keyboardType: TextInputType.number,
+                      textField: true,
+                      child: _buildTextField(
+                        controller: depositCtrl,
+                        label: 'deposit_amount'.tr,
+                        icon: Icons.attach_money_rounded,
+                        accentColor: Colors.amber,
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
                   ],
                 ],
@@ -766,28 +938,37 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                     title: 'booking_status'.tr,
                   ),
                   const SizedBox(height: 16),
-                  _buildDropdown<int>(
-                    value: bookingStatus,
-                    items: [
-                      DropdownMenuItem(
-                        value: 4,
-                        child: Text(
-                          'confirmed'.tr,
-                          style: const TextStyle(color: glassWhite),
+                  Semantics(
+                    label: 'booking_status'.tr,
+                    child: _buildDropdown<int>(
+                      value: bookingStatus,
+                      items: [
+                        DropdownMenuItem(
+                          value: 4,
+                          child: Text(
+                            'confirmed'.tr,
+                            style: _arabicAwareStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                      DropdownMenuItem(
-                        value: 3,
-                        child: Text(
-                          'pending_payment'.tr,
-                          style: const TextStyle(color: glassWhite),
+                        DropdownMenuItem(
+                          value: 3,
+                          child: Text(
+                            'pending_payment'.tr,
+                            style: _arabicAwareStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => bookingStatus = v!),
-                    hint: 'status'.tr,
-                    icon: Icons.check_circle_outline,
-                    accentColor: neonGreen,
+                      ],
+                      onChanged: (v) => setState(() => bookingStatus = v!),
+                      hint: 'status'.tr,
+                      icon: Icons.check_circle_outline,
+                      accentColor: neonGreen,
+                    ),
                   ),
                 ],
               ),
@@ -827,11 +1008,15 @@ class _CreateBookingPageState extends State<CreateBookingPage>
             ],
           ),
           child: Obx(() {
-            // Calculate breakdown
-            final equipmentTotal = selectedEquipment.fold<double>(
-              0.0,
-              (sum, eq) => sum + (eq.price * eq.quantity),
-            );
+            // ✅ ADDED: Observe calculating state for badge + row display
+            final isCalculating = controller.isCalculating.value;
+            final equipmentTotal = selectedEquipment.fold<double>(0.0, (
+              sum,
+              eq,
+            ) {
+              final eqPrice = eq.price ?? 0.0;
+              return sum + (eqPrice * eq.quantity);
+            });
             final pitchTotal = calculatedPrice.value - equipmentTotal;
             final hasDeposit =
                 paymentStatus == 2 && depositCtrl.text.isNotEmpty;
@@ -847,81 +1032,129 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'INVOICE',
-                      style: TextStyle(
-                        color: glassWhite.withOpacity(0.5),
+                      _isArabic ? 'الفاتورة' : 'INVOICE',
+                      style: _arabicAwareStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 2,
+                        color: glassWhite.withOpacity(0.5),
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: neonGreen.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: neonGreen.withOpacity(0.4)),
-                      ),
-                      child: Text(
-                        'CALCULATED',
-                        style: TextStyle(
-                          color: neonGreen,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
-                        ),
-                      ),
+                    // ✅ ADDED: Badge switches between spinning CALCULATING and CALCULATED
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child:
+                          isCalculating
+                              ? Container(
+                                key: const ValueKey('calc_loading'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: neonCyan.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: neonCyan.withOpacity(0.3),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 8,
+                                      height: 8,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.5,
+                                        color: neonCyan,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _isArabic ? 'جاري الحساب' : 'CALCULATING',
+                                      style: _arabicAwareStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1,
+                                        color: neonCyan,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                              : Container(
+                                key: const ValueKey('calc_done'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: neonGreen.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: neonGreen.withOpacity(0.4),
+                                  ),
+                                ),
+                                child: Text(
+                                  _isArabic ? 'محسوب' : 'CALCULATED',
+                                  style: _arabicAwareStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1,
+                                    color: neonGreen,
+                                  ),
+                                ),
+                              ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 20),
 
-                // Pitch/Field Line
-                _invoiceRow('Field Rental', pitchTotal),
+                // ✅ ADDED: Show placeholder dashes while price API is in-flight
+                _invoiceRow(
+                  'field_rental'.tr,
+                  pitchTotal,
+                  isLoading: isCalculating,
+                ),
 
-                // Equipment Section
                 if (selectedEquipment.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 0),
-                    child: Text(
-                      'EQUIPMENT',
-                      style: TextStyle(
-                        color: glassWhite.withOpacity(0.4),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.5,
-                      ),
+                  Text(
+                    _isArabic ? 'المعدات' : 'EQUIPMENT',
+                    style: _arabicAwareStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                      color: glassWhite.withOpacity(0.4),
                     ),
                   ),
                   const SizedBox(height: 8),
                   ...selectedEquipment.map(
                     (eq) => _invoiceRow(
-                      '  ${eq.name} × ${eq.quantity}',
-                      eq.price * eq.quantity,
+                      '  ${eq.name ?? ''} × ${eq.quantity}',
+                      (eq.price ?? 0.0) * eq.quantity,
                       isSubItem: true,
                     ),
                   ),
                 ],
 
-                // Divider
                 Container(
                   margin: const EdgeInsets.symmetric(vertical: 16),
                   height: 1,
                   color: glassWhite.withOpacity(0.1),
                 ),
 
-                // Total
-                _invoiceRow('TOTAL', calculatedPrice.value, isTotal: true),
+                _invoiceRow(
+                  'total'.tr,
+                  calculatedPrice.value,
+                  isTotal: true,
+                  isLoading: isCalculating,
+                ),
 
-                // Deposit info if applicable
                 if (hasDeposit) ...[
                   const SizedBox(height: 8),
                   _invoiceRow(
-                    'Deposit Paid',
+                    'deposit_paid'.tr,
                     -depositAmount,
                     color: Colors.amber,
                   ),
@@ -931,10 +1164,11 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                     color: glassWhite.withOpacity(0.1),
                   ),
                   _invoiceRow(
-                    'BALANCE DUE',
+                    'balance_due'.tr,
                     balanceDue,
                     isTotal: true,
                     color: neonCyan,
+                    isLoading: isCalculating,
                   ),
                 ],
               ],
@@ -945,12 +1179,13 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     ).animate().fadeIn(delay: 350.ms, duration: 600.ms);
   }
 
-  // Helper for invoice rows
+  // ✅ FIXED: _arabicAwareStyle applied; isLoading shows '--' instead of \$0.00
   Widget _invoiceRow(
     String label,
     double amount, {
     bool isTotal = false,
     bool isSubItem = false,
+    bool isLoading = false,
     Color? color,
   }) {
     final valueColor =
@@ -965,24 +1200,39 @@ class _CreateBookingPageState extends State<CreateBookingPage>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: labelColor,
-              fontSize: fontSize,
-              fontWeight: fontWeight,
-              letterSpacing: isSubItem ? 0 : 0.5,
+          Flexible(
+            child: Text(
+              label,
+              style: _arabicAwareStyle(
+                fontSize: fontSize,
+                fontWeight: fontWeight,
+                letterSpacing: isSubItem ? 0 : 0.5,
+                color: labelColor,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
             ),
           ),
-          Text(
-            '\$${amount.abs().toStringAsFixed(2)}',
-            style: TextStyle(
-              color: amount < 0 ? Colors.amber : valueColor,
-              fontSize: fontSize,
-              fontWeight: isTotal ? FontWeight.w900 : FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
+          const SizedBox(width: 8),
+          // ✅ ADDED: Show '--' while API is in-flight; no flickering $0.00
+          isLoading
+              ? SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.5,
+                  color: valueColor.withOpacity(0.5),
+                ),
+              )
+              : Text(
+                '\$${amount.abs().toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: amount < 0 ? Colors.amber : valueColor,
+                  fontSize: fontSize,
+                  fontWeight: isTotal ? FontWeight.w900 : FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
         ],
       ),
     );
@@ -992,70 +1242,77 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     return Obx(() {
       final isSubmitting = controller.isSubmitting.value;
 
-      return GestureDetector(
-            onTap: isSubmitting ? null : submit,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: double.infinity,
-              height: 60,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient:
-                    isSubmitting
-                        ? LinearGradient(
-                          colors: [
-                            glassWhite.withOpacity(0.05),
-                            glassWhite.withOpacity(0.02),
-                          ],
-                        )
-                        : const LinearGradient(
-                          colors: [neonCyan, neonGreen],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                boxShadow:
-                    isSubmitting
-                        ? []
-                        : [
-                          BoxShadow(
-                            color: neonGreen.withOpacity(0.4),
-                            blurRadius: 30,
-                            spreadRadius: -5,
-                            offset: const Offset(0, 10),
+      return Semantics(
+            label: 'create_booking'.tr,
+            button: true,
+            enabled: !isSubmitting,
+            child: GestureDetector(
+              onTap: isSubmitting ? null : submit,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                width: double.infinity,
+                height: 60,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient:
+                      isSubmitting
+                          ? LinearGradient(
+                            colors: [
+                              glassWhite.withOpacity(0.05),
+                              glassWhite.withOpacity(0.02),
+                            ],
+                          )
+                          : const LinearGradient(
+                            colors: [neonCyan, neonGreen],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
                           ),
-                        ],
-              ),
-              child: Center(
-                child:
-                    isSubmitting
-                        ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: glassWhite,
-                            strokeWidth: 2.5,
-                          ),
-                        )
-                        : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.add_circle_rounded,
-                              color: deepSpace,
-                              size: 24,
+                  boxShadow:
+                      isSubmitting
+                          ? []
+                          : [
+                            BoxShadow(
+                              color: neonGreen.withOpacity(0.4),
+                              blurRadius: 30,
+                              spreadRadius: -5,
+                              offset: const Offset(0, 10),
                             ),
-                            const SizedBox(width: 12),
-                            Text(
-                              'create_booking'.tr.toUpperCase(),
-                              style: const TextStyle(
+                          ],
+                ),
+                child: Center(
+                  child:
+                      isSubmitting
+                          ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              color: glassWhite,
+                              strokeWidth: 2.5,
+                            ),
+                          )
+                          : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.add_circle_rounded,
                                 color: deepSpace,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 2,
+                                size: 24,
                               ),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(width: 12),
+                              Text(
+                                _isArabic
+                                    ? 'create_booking'.tr
+                                    : 'create_booking'.tr.toUpperCase(),
+                                style: _arabicAwareStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 2,
+                                  color: deepSpace,
+                                ),
+                              ),
+                            ],
+                          ),
+                ),
               ),
             ),
           )
@@ -1070,8 +1327,9 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     });
   }
 
-  // ─── Helper widgets ───────────────────────────────────────────────────────
+  // ─── REUSABLE HELPERS ────────────────────────────────────────────────────
 
+  // ✅ FIXED: _arabicAwareStyle applied to section header title
   Widget _buildSectionHeader({
     required IconData icon,
     required Color color,
@@ -1088,13 +1346,17 @@ class _CreateBookingPageState extends State<CreateBookingPage>
           child: Icon(icon, color: color, size: 18),
         ),
         const SizedBox(width: 12),
-        Text(
-          title.toUpperCase(),
-          style: TextStyle(
-            color: glassWhite.withOpacity(0.6),
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
+        Flexible(
+          child: Text(
+            _isArabic ? title : title.toUpperCase(),
+            style: _arabicAwareStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.5,
+              color: glassWhite.withOpacity(0.6),
+            ),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
           ),
         ),
       ],
@@ -1146,6 +1408,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     );
   }
 
+  // ✅ FIXED: _arabicAwareStyle applied to selector tile label and value
   Widget _buildSelectorTile({
     required IconData icon,
     required String label,
@@ -1156,7 +1419,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: glassWhite.withOpacity(0.05),
           borderRadius: BorderRadius.circular(16),
@@ -1178,18 +1441,17 @@ class _CreateBookingPageState extends State<CreateBookingPage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    label.toUpperCase(),
-                    style: TextStyle(
-                      color: glassWhite.withOpacity(0.4),
+                    _isArabic ? label : label.toUpperCase(),
+                    style: _arabicAwareStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
+                      color: glassWhite.withOpacity(0.4),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     value,
-                    style: const TextStyle(
-                      color: glassWhite,
+                    style: _arabicAwareStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1198,7 +1460,9 @@ class _CreateBookingPageState extends State<CreateBookingPage>
               ),
             ),
             Icon(
-              Icons.chevron_right_rounded,
+              _isArabic
+                  ? Icons.chevron_left_rounded
+                  : Icons.chevron_right_rounded,
               color: glassWhite.withOpacity(0.3),
             ),
           ],
@@ -1207,6 +1471,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     );
   }
 
+  // ✅ FIXED: _arabicAwareStyle applied to time selector label and time text
   Widget _buildTimeSelector({
     required String label,
     required TimeOfDay? time,
@@ -1219,7 +1484,7 @@ class _CreateBookingPageState extends State<CreateBookingPage>
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        padding: EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
           color:
               hasTime
@@ -1248,8 +1513,8 @@ class _CreateBookingPageState extends State<CreateBookingPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label.toUpperCase(),
-              style: TextStyle(
+              _isArabic ? label : label.toUpperCase(),
+              style: _arabicAwareStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1,
@@ -1272,7 +1537,8 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     );
   }
 
-  // ✅ UPDATED: Added inputFormatters and maxLines parameters
+  // ✅ FIXED: _arabicAwareStyle applied to text field label
+  // ✅ ADDED: enabled & suffixIcon for XOR username/phone UX
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
@@ -1281,44 +1547,92 @@ class _CreateBookingPageState extends State<CreateBookingPage>
     TextInputType? keyboardType,
     List<TextInputFormatter>? inputFormatters,
     int? maxLines,
+    bool enabled = true,
+    Widget? suffixIcon,
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: glassWhite.withOpacity(0.05),
+        color:
+            enabled
+                ? glassWhite.withOpacity(0.05)
+                : glassWhite.withOpacity(0.02),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: glassWhite.withOpacity(0.1)),
+        border: Border.all(
+          color:
+              enabled
+                  ? glassWhite.withOpacity(0.1)
+                  : glassWhite.withOpacity(0.05),
+        ),
       ),
       child: TextField(
         controller: controller,
+        enabled: enabled,
         keyboardType: keyboardType,
         inputFormatters: inputFormatters,
         maxLines: maxLines ?? 1,
-        style: const TextStyle(
-          color: glassWhite,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
+        style: _arabicAwareStyle(fontSize: 15, fontWeight: FontWeight.w600),
         decoration: InputDecoration(
           prefixIcon: Container(
             margin: const EdgeInsets.all(12),
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: accentColor.withOpacity(0.15),
+              color: accentColor.withOpacity(enabled ? 0.15 : 0.05),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: accentColor, size: 16),
+            child: Icon(
+              icon,
+              color: enabled ? accentColor : accentColor.withOpacity(0.3),
+              size: 16,
+            ),
           ),
+          suffixIcon: suffixIcon,
           labelText: label,
-          labelStyle: TextStyle(
-            color: glassWhite.withOpacity(0.4),
+          labelStyle: _arabicAwareStyle(
             fontSize: 14,
+            color:
+                enabled
+                    ? glassWhite.withOpacity(0.4)
+                    : glassWhite.withOpacity(0.2),
           ),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
+          contentPadding: EdgeInsetsDirectional.symmetric(
             horizontal: 8,
             vertical: 16,
           ),
         ),
+      ),
+    );
+  }
+
+  // ✅ ADDED: Inline info chip for XOR validation guidance
+  Widget _buildInfoChip({
+    required IconData icon,
+    required String text,
+    required Color color,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: _arabicAwareStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

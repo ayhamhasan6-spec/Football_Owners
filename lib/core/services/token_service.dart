@@ -1,22 +1,3 @@
-// import 'package:get/get.dart';
-
-// class TokenService extends GetxService {
-//   String? accessToken;
-//   String? refreshToken;
-
-//   void saveTokens({required String access, required String refresh}) {
-//     accessToken = access;
-//     refreshToken = refresh;
-//   }
-
-//   void clear() {
-//     accessToken = null;
-//     refreshToken = null;
-//   }
-
-//   bool get isLoggedIn => accessToken != null;
-// }
-
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import '../../../features/auth/view/login_page.dart';
@@ -26,42 +7,50 @@ class TokenService extends GetxService {
 
   static const _keyAccess = 'accessToken';
   static const _keyRefresh = 'refreshToken';
+  static const _keyRole = 'userRole';
 
-  // Reactive so controllers using Obx can react if needed
   final _accessToken = ''.obs;
   final _refreshToken = ''.obs;
+  final _role = 0.obs; // ← NEW
 
   String get accessToken => _accessToken.value;
   String get refreshToken => _refreshToken.value;
+  int get role => _role.value; // ← NEW
 
-  /// True if a token is saved (user is logged in)
   bool get isLoggedIn => _accessToken.value.isNotEmpty;
 
   @override
   void onInit() {
     super.onInit();
-    // Restore tokens saved from a previous session
     _accessToken.value = _box.read<String>(_keyAccess) ?? '';
     _refreshToken.value = _box.read<String>(_keyRefresh) ?? '';
+    _role.value = _box.read<int>(_keyRole) ?? 0; // ← NEW
   }
 
-  // ── Public API ─────────────────────────────────────────────────────────────
-
   /// Call this after a successful login response.
-  /// Saves tokens to disk so the user stays logged in across restarts.
-  void setTokens({required String access, required String refresh}) {
+  void setTokens({
+    required String access,
+    required String refresh,
+    required int role, // ← NEW
+  }) {
     _accessToken.value = access;
     _refreshToken.value = refresh;
+    _role.value = role; // ← NEW
     _box.write(_keyAccess, access);
     _box.write(_keyRefresh, refresh);
+    _box.write(_keyRole, role); // ← NEW
   }
 
   /// Clears tokens and returns the user to the login screen.
   Future<void> logout() async {
     _accessToken.value = '';
     _refreshToken.value = '';
-    await Future.wait([_box.remove(_keyAccess), _box.remove(_keyRefresh)]);
-    // offAllNamed removes every route so back-button can't return to HomePage
+    _role.value = 0;
+    await Future.wait([
+      _box.remove(_keyAccess),
+      _box.remove(_keyRefresh),
+      _box.remove(_keyRole), // ← NEW
+    ]);
     Get.offAll(() => LoginPage());
   }
 }
